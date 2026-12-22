@@ -34,11 +34,16 @@ def next_fix(fixes: tuple[str, ...], installed: str) -> str | None:
         return None
 
 
+def fix_target(sf: ScoredFinding) -> str | None:
+    adv = sf.finding.advisory
+    return adv.upgrade_to or next_fix(adv.fixed_versions, sf.finding.dependency.version)
+
+
 def fix_hint(sf: ScoredFinding) -> str:
     adv, dep = sf.finding.advisory, sf.finding.dependency
     if not adv.fixed_versions:
         return "no fix released"
-    target = adv.upgrade_to or next_fix(adv.fixed_versions, dep.version)
+    target = fix_target(sf)
     if target:
         return f"upgrade {dep.name} to >= {target}"
     return f"no fixed version above {dep.version} listed"

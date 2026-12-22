@@ -38,7 +38,7 @@ def _versus_next(sf: ScoredFinding, following: ScoredFinding) -> str:
     ratios = {
         text: sf.components[name] / following.components[name] for name, text in _FACTORS.items()
     }
-    parts = [f"{text} x{r:.2g}" for text, r in ratios.items() if abs(r - 1) > 0.005]
+    parts = [f"{text} x{r:.2g}" for text, r in ratios.items() if f"{r:.2g}" != "1"]
     return (
         f"Score is {sf.score / following.score:.2g} times that of #{following.rank}: "
         f"{', '.join(parts)}."
@@ -54,7 +54,7 @@ def add_context(ranked: Sequence[ScoredFinding]) -> None:
     for i, sf in enumerate(ranked):
         key = id(sf.finding)
         sf.context = [
-            f"#{sf.rank} of {len(ranked)}; by CVSS alone #{by_cvss[key]}, "
+            f"Place {sf.rank} of {len(ranked)}; by CVSS alone #{by_cvss[key]}, "
             f"by EPSS alone #{by_epss[key]}."
         ]
         if i + 1 < len(ranked):
