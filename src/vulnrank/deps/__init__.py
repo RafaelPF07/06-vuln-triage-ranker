@@ -34,7 +34,10 @@ class DiscoveryResult:
 
 
 # Whole words of a file name: "requirements-latest.txt" and "requirements-docker.txt" are runtime.
-_DEV_WORDS = set("dev devel develop development test tests testing doc docs lint linting".split())
+_DEV_WORDS = {
+    "dev", "devel", "develop", "development", "test", "tests", "testing", "doc", "docs", "lint",
+    "linting",
+}  # fmt: skip
 
 
 def _requirements_files(root: Path) -> tuple[list[Path], list[Path]]:

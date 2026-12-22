@@ -92,10 +92,13 @@ def scan(
     ] = False,
 ) -> None:
     """Scan a project and print a ranked, explained fix list."""
+    import httpx
+
     from vulnrank.clients import OfflineError
+    from vulnrank.output import clean
     from vulnrank.output.json_out import render_json
     from vulnrank.output.markdown import render_markdown
-    from vulnrank.output.sarif import render_sarif
+    from vulnrank.output.sarif import render_sarif, repository_root
     from vulnrank.output.table import render_table
     from vulnrank.pipeline import scan as run_scan
 
@@ -119,13 +122,22 @@ def scan(
     except OfflineError as exc:
         typer.echo(f"error: {exc}. Run once without --offline to fill the cache.", err=True)
         raise typer.Exit(code=2) from exc
+    except httpx.HTTPError as exc:
+        typer.echo(f"error: a data source did not answer: {clean(str(exc))}", err=True)
+        raise typer.Exit(code=2) from exc
+    except (ValueError, FileNotFoundError) as exc:  # InputError, bad date, bad JSON
+        typer.echo(f"error: {clean(str(exc))}", err=True)
+        raise typer.Exit(code=2) from exc
+    if fmt is not Format.table or output is not None:
+        for w in report.warnings:  # the report may go to a file nobody opens
+            typer.echo(f"warning: {clean(w)}", err=True)
     if fmt is Format.table and output is None:
         render_table(report, top=top, console=console)
     else:
         if fmt is Format.markdown:
             text = render_markdown(report, top=top)
         elif fmt is Format.sarif:
-            text = render_sarif(report, project_root=path)
+            text = render_sarif(report, path, repository_root(path))
         elif fmt is Format.json:
             text = render_json(report)
         else:
@@ -149,13 +161,20 @@ def deps(
     include_dev: Annotated[bool, typer.Option(help="Include dev dependency groups.")] = False,
 ) -> None:
     """Show the dependencies vulnrank would audit."""
-    result = discover_dependencies(path, include_dev=include_dev)
+    from vulnrank.files import InputError
+    from vulnrank.output import clean
+
+    try:
+        result = discover_dependencies(path, include_dev=include_dev)
+    except InputError as exc:
+        typer.echo(f"error: {clean(str(exc))}", err=True)
+        raise typer.Exit(code=2) from exc
     typer.echo(f"source: {result.source}")
     for d in sorted(result.dependencies, key=lambda d: (d.depth or 99, d.key)):
         via = " <- " + " <- ".join(reversed(d.via[:-1])) if len(d.via) > 1 else ""
-        typer.echo(f"{d.key}=={d.version}  {d.kind.value} depth={d.depth}{via}")
+        typer.echo(clean(f"{d.key}=={d.version}  {d.kind.value} depth={d.depth}{via}"))
     for w in result.warnings:
-        typer.echo(f"warning: {w}", err=True)
+        typer.echo(f"warning: {clean(w)}", err=True)
 
 
 @app.command("cache-clear")

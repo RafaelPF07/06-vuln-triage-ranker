@@ -18,6 +18,7 @@ import csv
 import gzip
 import io
 from collections.abc import Iterable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -26,6 +27,7 @@ from vulnrank.cache import DiskCache
 from vulnrank.clients import OfflineError
 from vulnrank.models import EpssScore
 
+SETTLED_DAYS = 7  # by then the scores of a day are published
 API_CHUNK = 100  # the API pages at limit=100 by default
 
 
@@ -118,9 +120,16 @@ class EpssClient:
         if date and self.csv_dir:
             path = csv_path(self.csv_dir, date)
             if path.exists():
-                return read_csv_scores(path, set(wanted))
+                scores = read_csv_scores(path, set(wanted))
+                wrong = {s.date for s in scores.values()} - {date}
+                if wrong:  # a misnamed file would leak later scores into an as-of ranking
+                    raise ValueError(f"{path.name} holds scores of {', '.join(sorted(wrong))}")
+                return scores
         out: dict[str, EpssScore] = {}
-        ttl = None if (self.offline or date) else self.ttl  # historical scores never change
+        # Historical scores never change, but those of a recent day may simply not be out yet.
+        settled = datetime.fromtimestamp(self.cache.now(), UTC) - timedelta(days=SETTLED_DAYS)
+        history = date is not None and date < settled.date().isoformat()
+        ttl = None if (self.offline or history) else self.ttl
         missing: list[str] = []
         for cve in wanted:
             cached = self.cache.get("epss", f"{date or 'latest'}:{cve}", ttl)

@@ -9,8 +9,10 @@ import json
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
+
+from packaging.version import Version
 
 from vulnrank import __version__
 from vulnrank.baseline import rank_by_cvss, rank_by_epss
@@ -22,8 +24,9 @@ from vulnrank.clients.nvd import NvdClient
 from vulnrank.clients.osv import OsvClient, merge_advisories, to_advisory
 from vulnrank.config import Settings
 from vulnrank.deps import discover_dependencies
+from vulnrank.explain import add_context
 from vulnrank.ids import alias_groups
-from vulnrank.import_names import import_names_for
+from vulnrank.import_names import import_names_for, is_guess
 from vulnrank.models import (
     Advisory,
     Dependency,
@@ -33,6 +36,7 @@ from vulnrank.models import (
     Report,
     ScoredFinding,
 )
+from vulnrank.output import next_fix
 from vulnrank.reachability.analyze import analyze_advisory
 from vulnrank.reachability.callgraph import build_call_graph
 from vulnrank.reachability.imports import project_imports
@@ -42,6 +46,8 @@ from vulnrank.sources.pip_audit import parse_output, run_pip_audit
 from vulnrank.symbols import load_symbol_db, symbols_for
 
 log = logging.getLogger(__name__)
+
+EPSS_START = "2021-04-14"  # first day with published scores
 
 RANKINGS: dict[str, Callable[[Sequence[Finding]], list[ScoredFinding]]] = {
     "vulnrank": rank,
@@ -90,7 +96,11 @@ def _advisories_for(dep: Dependency, ids: list[str], osv: OsvClient) -> list[Adv
     for group in alias_groups((a.id, a.aliases) for a in records):
         members = [by_id[i] for i in sorted(group) if i in by_id]
         if members:
-            merged.append(merge_advisories(members))
+            advisory = merge_advisories(members)
+            # Records of one flaw can disagree; the highest of their answers satisfies them all.
+            targets = [t for m in members if (t := next_fix(m.fixed_versions, dep.version))]
+            advisory.upgrade_to = max(targets, key=Version, default=None)
+            merged.append(advisory)
     return merged
 
 
@@ -138,14 +148,37 @@ def run_reachability(project_root: Path, findings: list[Finding]) -> None:
         f.reachability = analyze_advisory(
             graph, imports, index.entry_points, f.dependency.import_names, f.advisory.symbols
         )
-        if (
-            f.reachability.status is Reachability.NOT_IMPORTED
-            and f.dependency.kind is DepKind.TRANSITIVE
-        ):
+        if f.reachability.status is not Reachability.NOT_IMPORTED:
+            continue
+        if is_guess(f.dependency.name):
+            f.reachability.caveats.append(
+                f"looked for `import {', '.join(f.dependency.import_names)}`, a guess from the "
+                "package name"
+            )
+        if f.dependency.kind is DepKind.TRANSITIVE:
             f.reachability.caveats.append(
                 "transitive dependency: the direct dependency may use it, so this verdict "
                 "says little"
             )
+
+
+def check_as_of(as_of: str) -> list[str]:
+    """Raise ValueError unless as_of is a past YYYY-MM-DD date; return warnings about it.
+
+    KEV dates are compared as text, so "2023-9-01" would let entries from later in 2023 through.
+    """
+    try:
+        valid = date.fromisoformat(as_of).isoformat() == as_of
+    except ValueError:
+        valid = False
+    if not valid or as_of > datetime.now(UTC).date().isoformat():
+        raise ValueError(f"as-of date must be a past day written YYYY-MM-DD, got {as_of!r}")
+    warnings = [
+        f"EPSS and KEV are as of {as_of}, but advisories are today's: some were published later"
+    ]
+    if as_of < EPSS_START:
+        warnings.append(f"EPSS has no scores before {EPSS_START}: every score is a default")
+    return warnings
 
 
 def scan(
@@ -164,9 +197,10 @@ def scan(
     deps_file: Path | None = None,
 ) -> Report:
     project_root = Path(project_root)
+    date_warnings = check_as_of(as_of) if as_of is not None else []
     clients = clients or default_clients(settings)
     discovered = discover_dependencies(project_root, include_dev=include_dev, deps_file=deps_file)
-    warnings = list(discovered.warnings)
+    warnings = [*discovered.warnings, *date_warnings]
     deps = [
         replace(d, import_names=d.import_names or import_names_for(d.name))
         for d in discovered.dependencies
@@ -197,8 +231,10 @@ def scan(
         run_reachability(project_root, findings)
 
     ranked = RANKINGS[ranking](findings)
+    if ranking == "vulnrank":
+        add_context(ranked)
     return Report(
-        project=str(project_root.name),
+        project=project_root.resolve().name,
         generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
         tool_version=__version__,
         findings=ranked,

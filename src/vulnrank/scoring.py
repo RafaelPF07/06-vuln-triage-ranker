@@ -81,7 +81,10 @@ def _reach(finding: Finding, w: Weights) -> tuple[float, str]:
         return w.reach_reachable, f"reachable{via}"
     if status is Reachability.IMPORTED:
         if finding.advisory.symbols:
-            return w.reach_symbol_not_reached, "imported, no path to the vulnerable symbol found"
+            return (
+                w.reach_symbol_not_reached,
+                "imported, no path to the vulnerable symbol found (not proof of safety)",
+            )
         return w.reach_imported, "imported; the vulnerable functions are not known"
     if status is Reachability.NOT_IMPORTED:
         if finding.dependency.kind is DepKind.DIRECT:

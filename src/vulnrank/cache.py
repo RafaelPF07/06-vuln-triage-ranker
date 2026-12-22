@@ -24,6 +24,9 @@ class DiskCache:
         self.root = Path(root)
         self._clock = clock
 
+    def now(self) -> float:
+        return self._clock()
+
     def _path(self, namespace: str, key: str) -> Path:
         digest = hashlib.sha256(key.encode("utf-8")).hexdigest()
         return self.root / namespace / digest[:2] / f"{digest}.json"

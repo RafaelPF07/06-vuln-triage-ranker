@@ -98,6 +98,8 @@ class Advisory:
     modified: str | None = None
     symbols: tuple[VulnerableSymbol, ...] = ()
     references: tuple[str, ...] = ()
+    # Lowest version that fixes the installed one, per advisory record; set by the pipeline.
+    upgrade_to: str | None = None
 
     @property
     def cve_ids(self) -> tuple[str, ...]:
@@ -183,6 +185,8 @@ class ScoredFinding:
     explanation: list[str] = field(default_factory=list)
     # Factor name -> value actually used in the formula (for JSON output and evaluation).
     components: dict[str, float] = field(default_factory=dict)
+    # Its place compared with the rest of the list, see explain.py. Empty for the baselines.
+    context: list[str] = field(default_factory=list)
 
 
 @dataclass(slots=True)

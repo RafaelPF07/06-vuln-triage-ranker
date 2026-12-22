@@ -96,7 +96,38 @@ KNOWN: dict[str, tuple[str, ...]] = {
     "social-auth-app-django": ("social_django",),
     "social-auth-core": ("social_core",),
     "zope-interface": ("zope.interface",),
+    # Added in the December 2026 review: the guess below was wrong for these.
+    "azure-core": ("azure.core",),
+    "azure-storage-blob": ("azure.storage.blob",),
+    "discord-py": ("discord",),
+    "faiss-cpu": ("faiss",),
+    "flask-security-too": ("flask_security",),
+    "fonttools": ("fontTools",),
+    "google-auth": ("google.auth", "google.oauth2"),
+    "google-cloud-storage": ("google.cloud.storage",),
+    "graphql-core": ("graphql",),
+    "kafka-python": ("kafka",),
+    "llama-cpp-python": ("llama_cpp",),
+    "mkdocs-material": ("material",),
+    "opencv-contrib-python": ("cv2",),
+    "opentelemetry-api": ("opentelemetry",),
+    "pycrypto": ("Crypto",),
+    "pymongo": ("pymongo", "bson", "gridfs"),
+    "pynacl": ("nacl",),
+    "pyrdfa3": ("pyRdfa",),
+    "python-magic": ("magic",),
+    "restrictedpython": ("RestrictedPython",),
+    "snowflake-connector-python": ("snowflake.connector",),
+    "tensorflow-cpu": ("tensorflow",),
+    "tensorflow-gpu": ("tensorflow",),
+    "vcrpy": ("vcr",),
+    "websocket-client": ("websocket",),
 }
+
+
+def is_guess(dist: str) -> bool:
+    """True if import_names_for falls back to the distribution's own name."""
+    return normalise_name(dist) not in KNOWN
 
 
 def _from_installed(dist: str) -> tuple[str, ...]:

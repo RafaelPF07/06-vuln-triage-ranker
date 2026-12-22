@@ -28,6 +28,7 @@ def report_to_json_obj(report: Report) -> dict[str, Any]:
                 "depth": f.dependency.depth,
                 "via": list(f.dependency.via),
                 "fixed_versions": list(f.advisory.fixed_versions),
+                "upgrade_to": f.advisory.upgrade_to,
                 "cvss": f.cvss_score,
                 "cvss_vector": (b.vector if (b := f.advisory.best_cvss()) else None),
                 "severity_label": next(
@@ -46,6 +47,7 @@ def report_to_json_obj(report: Report) -> dict[str, Any]:
                 "symbols": [s.qualname for s in f.advisory.symbols],
                 "components": sf.components,
                 "explanation": sf.explanation,
+                "context": sf.context,
             }
         )
     return {
