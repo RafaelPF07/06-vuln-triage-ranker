@@ -54,11 +54,13 @@ Now without looking: `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H` (a remote crash). Sol
 **Example.** In module `app.cli`:
 
 ```python
-import os.path                      # os     -> os            (only the first part is bound)
-import yaml as y                    # y      -> yaml
-from . import config                # config -> app.config
+import os.path  # os     -> os            (only the first part is bound)
+import yaml as y  # y      -> yaml
+from . import config  # config -> app.config
+
+
 def f():
-    from json import loads as l     # l      -> json.loads, scope app.cli.f
+    from json import loads as l  # l      -> json.loads, scope app.cli.f
 ```
 
 `imported_modules()` also contains `os.path`, because the package check needs the full name although Python binds only `os`.
