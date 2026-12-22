@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from eval_data import LABELS, Item, load_items
+from eval_data import LABELS, SCENARIOS, Item, load_items
 
 from vulnrank.baseline import rank_by_cvss, rank_by_epss
 from vulnrank.evaluation.metrics import (
@@ -215,13 +215,13 @@ def describe(items: list[Item], groups: dict[str, list[Item]], draws: np.ndarray
     }
 
 
-def main() -> None:
-    everything, as_of = load_items()
+def evaluate(scenario: str) -> dict[str, Any]:
+    everything, as_of = load_items(scenario)
     rng = np.random.default_rng(SEED)
     draws = rng.integers(0, 2**31, size=(RESAMPLES, len(as_of)))
     result: dict[str, Any] = {
         "as_of": [min(as_of.values()), max(as_of.values())],
-        "bootstrap": {"resamples": RESAMPLES, "seed": SEED, "unit": "repo", "interval": "95%"},
+        "repos_scanned": len(as_of),
     }
     populations = {
         "known_at_as_of": [i for i in everything if i.known],
@@ -237,19 +237,26 @@ def main() -> None:
                 "per_repo": per_repo(groups, label, draws),
                 "pooled": pooled(groups, label, draws),
             }
-    out = Path("eval/results.json")
-    out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
-    known = result["known_at_as_of"]
-    print(json.dumps(known["description"], indent=1))
-    for population in populations:
+        print(f"\n######## {scenario} / {name}")
+        print(json.dumps(result[name]["description"]))
         for label in LABELS:
-            block = result[population][label]
-            print(f"\n== {population} {label} ==")
-            print("pooled", json.dumps(block["pooled"]))
-            print("repos", block["per_repo"]["repos_with_positives"])
+            block = result[name][label]
+            print(f"== {label}: repos with positives {block['per_repo']['repos_with_positives']}")
+            print("  pooled", json.dumps(block["pooled"]))
             for kind in ("mean", "difference"):
                 for ranker, row in block["per_repo"].get(kind, {}).items():
                     print(f"  {kind} {ranker}: {json.dumps(row)}")
+    return result
+
+
+def main() -> None:
+    result: dict[str, Any] = {
+        "bootstrap": {"resamples": RESAMPLES, "seed": SEED, "unit": "repo", "interval": "95%"}
+    }
+    for scenario in SCENARIOS:
+        result[scenario] = evaluate(scenario)
+    out = Path("eval/results.json")
+    out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(f"\nwrote {out}")
 
 

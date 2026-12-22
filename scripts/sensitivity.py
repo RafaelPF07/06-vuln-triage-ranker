@@ -1,7 +1,7 @@
 """How much does the order move when each weight changes by +/-50%? (ADR-004)
 
 Compares the changed order with the default one: mean Kendall tau, mean overlap of the top 10,
-and how many repos get a different first item. Needs the saved evaluation reports; does not use
+and how many repos get a different first item. Uses the lagged scenario, findings known at as_of; does not use
 the labels, so it cannot be used to tune anything.
 Writes eval/sensitivity.json. Usage: uv run python scripts/sensitivity.py
 """

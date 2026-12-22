@@ -27,7 +27,11 @@ from vulnrank.models import (
     VulnerableSymbol,
 )
 
-EVAL_DIR = Path("data/processed/eval")
+# "lagged" is the headline scenario, "current" the original one (ADR-006 and its amendment).
+SCENARIOS = {
+    "lagged": Path("data/processed/eval-lagged"),
+    "current": Path("data/processed/eval"),
+}
 EPSS_DIR = Path("data/raw/epss")
 KEV_DIR = Path("data/raw/kev")
 THRESHOLD = 0.1  # ADR-006, labels L2 and L3
@@ -93,11 +97,11 @@ def _finding(row: dict[str, Any], label: str | None) -> Finding:
     )
 
 
-def load_items() -> tuple[list[Item], dict[str, str]]:
+def load_items(scenario: str = "lagged") -> tuple[list[Item], dict[str, str]]:
     """Every finding of every evaluated repo, labelled, and {repo: as_of}."""
     items: list[Item] = []
     as_of: dict[str, str] = {}
-    for path in sorted(EVAL_DIR.glob("*.json")):
+    for path in sorted(SCENARIOS[scenario].glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         repo, cutoff = data["repo"]["name"], data["repo"]["as_of"]
         as_of[repo] = cutoff

@@ -17,7 +17,7 @@ from pathlib import Path
 def main() -> None:
     limit = int(sys.argv[1]) if len(sys.argv) > 1 else 40
     count: Counter[tuple[str, str, str]] = Counter()
-    for path in sorted(Path("data/processed/eval").glob("*.json")):
+    for path in sorted(Path("data/processed/eval-lagged").glob("*.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         for f in data["vulnrank"]["findings"]:
             known = (f["published"] or "")[:10] <= data["repo"]["as_of"]
