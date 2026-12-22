@@ -129,3 +129,16 @@ Date: 2026-12-22    Status: accepted
 - The call graph was slow on large projects and grew without limit on `self.x = self.x.y` and on modules importing each other. Lookups are now cached and cycles cut; regression tests are in `tests/test_callgraph.py`.
 - Many distribution names were missing from `import_names.KNOWN` and would have given false "not imported" verdicts.
 - `tests/test_pipeline_output.py` had a test that the pipeline falls back to CVSS while the core is a stub. The fallback is gone, so `test_scan_ranks_and_explains` replaced it. No other scaffold test was removed or loosened.
+
+## ADR-010: A second, post-hoc study with KEV additions as the only label
+Date: 2026-12-22    Status: accepted (Claude; Rafael to review). The rule was committed before any outcome of this study was computed.
+Context: The headline (ADR-008) rests on a label made from later EPSS scores, which favours EPSS, and on two CVEs. KEV is the better label, but no finding known on 2024-02-29 was added later. That fixed ranking date is the problem: most flaws are published and exploited within weeks, so few are known and not yet exploited on any one day.
+Known when this rule was written: everything in `eval/results.json`, including that 14 findings (from 2 CVEs per scenario) have a KEV addition after `as_of`, and that 16 lagged and 2 current findings were already in KEV at `as_of`. Not known: which places any ranking gives them on the day used here.
+Decision:
+- **Snapshots**: every repository of both pinned corpora, unchanged. Nothing is added or left out.
+- **Events**: every KEV entry added after the snapshot's commit date, up to the stored catalogue of 2026-12-18, whose CVE is a finding of that snapshot.
+- **Ranking day**: the day before the KEV entry. The list holds the findings whose advisory was published by then, with the EPSS scores and KEV entries of that day. If EPSS published nothing that day, the day before it. An event whose advisory was published later cannot be ranked; it is counted and left out.
+- **Outcome**: place of the finding divided by the length of the list (primary), and the place itself.
+- **Averages**: within a CVE first, then over CVEs, so that one CVE in many repositories counts once. Bootstrap over CVEs if there are at least 5, otherwise no interval.
+- **Compared**: vulnrank, CVSS only, EPSS only, random order, and vulnrank with every reachability factor set to 1. Weights unchanged.
+Limits known in advance: few CVEs; a snapshot can be years old on the day of the event; exploitation is often public before the KEV entry, so EPSS may already have reacted; advisory records are today's.
