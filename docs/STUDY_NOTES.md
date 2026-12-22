@@ -65,10 +65,19 @@ def f():
 
 `imported_modules()` also contains `os.path`, because the package check needs the full name although Python binds only `os`.
 **Follow-up: what about `importlib.import_module(name)`?** With a literal string it becomes a binding. With a variable it is recorded as dynamic, and the report carries a caveat.
+**Follow-up: what does `global yaml` before `import yaml` change?** The name then belongs to the module, so another function can use it. The first version gave it to the importing function, and `yaml.load` elsewhere looked unused.
+
+### `project_imports(index)` in imports.py
+**What.** Runs `collect_imports` on every module and adds sibling imports: `python backend/main.py` puts `backend/` on the path, so `import helper` there means `backend/helper.py`.
+**Why both readings are kept.** We do not know how the file is started, so `import redis` next to a file `redis.py` may be either. Keeping both can only add paths, and an extra path is the cheaper mistake.
 
 ### `collect_imports_text` in imports.py
 **What.** A regex fallback for files `ast` cannot parse, such as Python 2 code.
 **Why.** Otherwise one broken file could turn a used package into "not imported", which is the dangerous direction.
+
+### Entry points: `index_project` in project.py
+**What.** Where execution can start: scripts and plugins declared in `pyproject.toml`, `setup.cfg` or `setup.py`, `__main__.py`, main guards, and every module if a web framework is used.
+**Why it matters more than it looks.** A missed entry point alone gives "unknown". A missed one next to one that was found gives "no path", which looks like evidence. That was a real bug: `setup.py` scripts were not read, so one stray script with a main guard made the whole application look dead.
 
 ### `build_call_graph(index, imports)` in callgraph.py
 **What.** Nodes are functions, classes, module bodies and external names like `yaml.load`. An edge A -> B means "running A may run B".
@@ -112,6 +121,11 @@ def f():
 **Why a KEV tier.** KEV is an observation, EPSS is a forecast. A KEV entry should not sink because a static analysis found no import.
 **Why the ID at the end.** Equal scores must give the same order on every run.
 **Follow-up: can the first item have a lower score than the second?** Yes, a KEV finding can. The explanation says why.
+
+### `add_context(ranked)` in explain.py
+**What.** Three sentences per finding: its place by CVSS and EPSS alone, why it is above the next one, and where it would be if the reachability verdict were wrong.
+**Why it works.** The score is a product, so the ratio of two scores is the product of the ratios of their factors. In the sample project, PyYAML's 0.058 is 1.9 times the 0.031 below it: exploit probability x1.3 and reachability x1.4.
+**The third sentence** divides the score by its reachability factor and looks up the new place by binary search. A test compares it with a real re-ranking.
 
 ## 5. Metrics and evaluation
 

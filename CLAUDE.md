@@ -230,6 +230,8 @@ False negatives also exist: vendored copies, unpinned dependencies, packages ins
     scoring.py                 CORE
     baseline.py                CVSS-only ranking
     pipeline.py                orchestration
+    explain.py                 why a finding is above the next one
+    files.py                   safe reading of the scanned project's files
     output/{table,markdown,json_out,sarif}.py
     evaluation/{corpus,harness}.py, evaluation/metrics.py (CORE)
     cli.py
