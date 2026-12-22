@@ -1,4 +1,4 @@
-"""Reachability on the fixture victim project (tests/fixtures/sample_project). CORE, xfail.
+"""Reachability on the fixture victim project (tests/fixtures/sample_project). CORE.
 
 The fixture has three vulnerable dependencies, one per verdict:
   pyyaml  yaml.load called via sampleapp.cli.main -> config.load_config -> config._parse  REACHABLE
@@ -18,7 +18,6 @@ from vulnrank.reachability.project import ProjectIndex, index_project
 
 
 def test_project_index_plumbing() -> None:
-    # Plumbing: must pass now.
     idx = index_project(SAMPLE_PROJECT)
     assert set(idx.modules) == {
         "sampleapp", "sampleapp.cli", "sampleapp.config", "sampleapp.plugins",
@@ -34,9 +33,6 @@ def test_callgraph_add_edge_helper() -> None:
     assert g.edges == {"a": {"b"}} and g.sites[("a", "b")] == [("a.py", 3)]
 
 
-xfail_core = pytest.mark.xfail(reason="core: not implemented yet", strict=False)
-
-
 @pytest.fixture
 def analysed() -> tuple[ProjectIndex, dict[str, ModuleImports], CallGraph]:
     idx = index_project(SAMPLE_PROJECT)
@@ -50,7 +46,6 @@ JINJA = [VulnerableSymbol("jinja2.filters.do_xmlattr")]
 
 
 @pytest.mark.core
-@xfail_core
 def test_callgraph_resolves_alias_call(analysed) -> None:  # type: ignore[no-untyped-def]
     _, _, g = analysed
     assert "yaml.load" in g.edges["sampleapp.config._parse"]
@@ -59,7 +54,6 @@ def test_callgraph_resolves_alias_call(analysed) -> None:  # type: ignore[no-unt
 
 
 @pytest.mark.core
-@xfail_core
 def test_reachable_via_alias(analysed) -> None:  # type: ignore[no-untyped-def]
     idx, imports, g = analysed
     r = analyze_advisory(g, imports, idx.entry_points, ("yaml", "_yaml"), YAML)
@@ -69,7 +63,6 @@ def test_reachable_via_alias(analysed) -> None:  # type: ignore[no-untyped-def]
 
 
 @pytest.mark.core
-@xfail_core
 def test_imported_but_not_reachable(analysed) -> None:  # type: ignore[no-untyped-def]
     idx, imports, g = analysed
     r = analyze_advisory(g, imports, idx.entry_points, ("PIL",), PIL_FONT)
@@ -78,7 +71,6 @@ def test_imported_but_not_reachable(analysed) -> None:  # type: ignore[no-untype
 
 
 @pytest.mark.core
-@xfail_core
 def test_dynamic_import_is_a_caveat_not_silence(analysed) -> None:  # type: ignore[no-untyped-def]
     idx, imports, g = analysed
     r = analyze_advisory(g, imports, idx.entry_points, ("PIL",), PIL_FONT)
@@ -86,7 +78,6 @@ def test_dynamic_import_is_a_caveat_not_silence(analysed) -> None:  # type: igno
 
 
 @pytest.mark.core
-@xfail_core
 def test_not_imported(analysed) -> None:  # type: ignore[no-untyped-def]
     idx, imports, g = analysed
     r = analyze_advisory(g, imports, idx.entry_points, ("jinja2",), JINJA)
@@ -96,7 +87,6 @@ def test_not_imported(analysed) -> None:  # type: ignore[no-untyped-def]
 
 
 @pytest.mark.core
-@xfail_core
 def test_no_symbol_data_means_imported_not_reachable(analysed) -> None:  # type: ignore[no-untyped-def]
     idx, imports, g = analysed
     r = analyze_advisory(g, imports, idx.entry_points, ("PIL",), [])
@@ -105,7 +95,6 @@ def test_no_symbol_data_means_imported_not_reachable(analysed) -> None:  # type:
 
 
 @pytest.mark.core
-@xfail_core
 def test_find_paths_shortest_first() -> None:
     g = CallGraph()
     for a, b in [("main", "x"), ("x", "vuln"), ("main", "y"), ("y", "z"), ("z", "vuln")]:
@@ -115,7 +104,6 @@ def test_find_paths_shortest_first() -> None:
 
 
 @pytest.mark.core
-@xfail_core
 def test_find_paths_handles_cycles() -> None:
     g = CallGraph()
     for a, b in [("main", "a"), ("a", "b"), ("b", "a")]:

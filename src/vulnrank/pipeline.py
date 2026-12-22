@@ -27,6 +27,7 @@ from vulnrank.import_names import import_names_for
 from vulnrank.models import (
     Advisory,
     Dependency,
+    DepKind,
     Finding,
     Reachability,
     ReachabilityResult,
@@ -113,21 +114,30 @@ def run_reachability(project_root: Path, findings: list[Finding], warnings: list
     """Fill Finding.reachability using Rafael's core modules, or mark UNKNOWN until they exist."""
     from vulnrank.reachability.analyze import analyze_advisory
     from vulnrank.reachability.callgraph import build_call_graph
-    from vulnrank.reachability.imports import collect_imports
+    from vulnrank.reachability.imports import collect_imports, collect_imports_text
     from vulnrank.reachability.project import index_project
 
     try:
         index = index_project(project_root)
         imports = {
             name: collect_imports(m.source, name, m.is_package)
-            for name, m in index.modules.items()
             if m.tree is not None
+            else collect_imports_text(m.source, name)
+            for name, m in index.modules.items()
         }
         graph = build_call_graph(index, imports)
         for f in findings:
             f.reachability = analyze_advisory(
                 graph, imports, index.entry_points, f.dependency.import_names, f.advisory.symbols
             )
+            if (
+                f.reachability.status is Reachability.NOT_IMPORTED
+                and f.dependency.kind is DepKind.TRANSITIVE
+            ):
+                f.reachability.caveats.append(
+                    "transitive dependency: the direct dependency may use it, so this verdict "
+                    "says little"
+                )
     except NotImplementedError:
         warnings.append("Reachability analysis is not implemented yet: every finding is 'unknown'.")
         for f in findings:

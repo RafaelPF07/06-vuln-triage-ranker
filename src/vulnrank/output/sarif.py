@@ -22,7 +22,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from vulnrank.models import Report, ScoredFinding
+from vulnrank.models import Reachability, Report, ScoredFinding
 from vulnrank.output import fix_hint
 
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -109,6 +109,11 @@ def render_sarif(report: Report, project_root: Path | None = None) -> str:
                 "reachability": f.reachability.status.value,
             },
         }
+        site_text = (
+            "vulnerable symbol used here"
+            if f.reachability.status is Reachability.REACHABLE
+            else "package used here"
+        )
         related = [
             {
                 "id": i,
@@ -116,7 +121,7 @@ def render_sarif(report: Report, project_root: Path | None = None) -> str:
                     "artifactLocation": {"uri": path},
                     "region": {"startLine": max(1, ln)},
                 },
-                "message": {"text": "vulnerable symbol used here"},
+                "message": {"text": site_text},
             }
             for i, (path, ln) in enumerate(f.reachability.sites[:10])
         ]

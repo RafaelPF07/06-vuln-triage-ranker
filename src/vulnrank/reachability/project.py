@@ -6,6 +6,7 @@ This module only finds and parses files. It makes no decisions about reachabilit
 from __future__ import annotations
 
 import ast
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -33,12 +34,32 @@ class ProjectIndex:
     modules: dict[str, ProjectModule] = field(default_factory=dict)
     entry_points: list[str] = field(default_factory=list)  # qualified function or module names
     test_modules: set[str] = field(default_factory=set)
+    framework: str | None = None  # web or task framework that loads modules by itself, if any
 
 
-def _source_roots(root: Path) -> list[Path]:
-    """`src/` layout if present, else the project root."""
+# These load project code by name (settings strings, autodiscovery), so "nothing calls this
+# module" is no evidence that it does not run. See ADR-005.
+_FRAMEWORK = re.compile(
+    r"^\s*(?:from|import)\s+(django|flask|fastapi|starlette|celery|aiohttp|tornado|falcon|bottle|"
+    r"sanic|quart|pyramid|litestar|airflow|scrapy)\b",
+    re.MULTILINE,
+)
+
+
+def _import_root(path: Path, root: Path) -> Path:
+    """The directory Python would import this file from.
+
+    For a file inside a package it is the parent of the topmost directory with an __init__.py
+    (netbox/dcim/models.py is imported as `dcim.models` because netbox/ has no __init__.py).
+    Otherwise it is `src/` if the file is below it, else the project root.
+    """
+    top = path.parent
+    while top != root and (top / "__init__.py").exists():
+        top = top.parent
+    if top != path.parent:
+        return top
     src = root / "src"
-    return [src] if src.is_dir() else [root]
+    return src if src in path.parents else root
 
 
 def module_name_for(path: Path, source_root: Path) -> str:
@@ -77,28 +98,29 @@ def _has_main_guard(tree: ast.Module) -> bool:
 def index_project(root: Path, include_tests: bool = False) -> ProjectIndex:
     root = Path(root)
     index = ProjectIndex(root=root)
-    for src_root in _source_roots(root):
-        for path in iter_python_files(src_root):
-            name = module_name_for(path, src_root)
-            if not name:
-                continue
-            is_test = any(
-                p in ("tests", "test") for p in path.relative_to(src_root).parts
-            ) or path.name.startswith("test_")
-            if is_test and not include_tests:
-                continue
-            source = path.read_text(encoding="utf-8", errors="replace")
-            try:
-                tree: ast.Module | None = ast.parse(source, filename=str(path))
-                err = None
-            except SyntaxError as exc:  # Python 2 files in old repos, templates named .py, ...
-                tree, err = None, f"{exc.msg} (line {exc.lineno})"
-            index.modules[name] = ProjectModule(
-                name, path, path.name == "__init__.py", source, tree, err
-            )
-            if is_test:
-                index.test_modules.add(name)
-
+    for path in iter_python_files(root):
+        rel = path.relative_to(root)
+        name = module_name_for(path, _import_root(path, root))
+        if name in index.modules:  # two packages with one name in a monorepo: keep both
+            name = module_name_for(path, root)
+        if not name or name in index.modules:
+            continue
+        is_test = any(p in ("tests", "test") for p in rel.parts) or path.name.startswith("test_")
+        if is_test and not include_tests:
+            continue
+        source = path.read_text(encoding="utf-8-sig", errors="replace")
+        try:
+            tree: ast.Module | None = ast.parse(source, filename=str(path))
+            err = None
+        except (SyntaxError, ValueError) as exc:  # Python 2 files, templates named .py, ...
+            tree, err = None, str(exc)
+        index.modules[name] = ProjectModule(
+            name, path, path.name == "__init__.py", source, tree, err
+        )
+        if is_test:
+            index.test_modules.add(name)
+        if index.framework is None and (m := _FRAMEWORK.search(source)):
+            index.framework = m.group(1)
     # Entry points: console scripts, __main__.py modules, `if __name__ == "__main__":` blocks.
     pyproject = root / "pyproject.toml"
     if pyproject.exists():
@@ -110,5 +132,7 @@ def index_project(root: Path, include_tests: bool = False) -> ProjectIndex:
     for name, mod in index.modules.items():
         if name.endswith("__main__") or (mod.tree is not None and _has_main_guard(mod.tree)):
             index.entry_points.append(name)  # the module body itself is the entry point
+    if index.framework:
+        index.entry_points += [n for n in index.modules if n not in index.test_modules]
     index.entry_points = sorted(set(index.entry_points))
     return index
