@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from vulnrank.models import Report
+from vulnrank.models import Report, SeverityKind
 
 SCHEMA_VERSION = 1
 
@@ -30,6 +30,10 @@ def report_to_json_obj(report: Report) -> dict[str, Any]:
                 "fixed_versions": list(f.advisory.fixed_versions),
                 "cvss": f.cvss_score,
                 "cvss_vector": (b.vector if (b := f.advisory.best_cvss()) else None),
+                "severity_label": next(
+                    (s.label for s in f.advisory.severities if s.kind is SeverityKind.GHSA_LABEL),
+                    None,
+                ),
                 "epss": f.epss.epss if f.epss else None,
                 "epss_percentile": f.epss.percentile if f.epss else None,
                 "epss_date": f.epss.date if f.epss else None,
