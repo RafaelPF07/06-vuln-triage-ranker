@@ -9,7 +9,7 @@ Preference order (most to least precise):
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from vulnrank.deps.graph import annotate, bfs_depths
@@ -37,8 +37,22 @@ def _requirements_files(root: Path) -> list[Path]:
     return runtime or files
 
 
-def discover_dependencies(root: Path, include_dev: bool = False) -> DiscoveryResult:
+def _parse_file(root: Path, deps_file: Path) -> DiscoveryResult:
+    """Dependencies of one requirements-style file the user pointed at (path relative to root)."""
+    parsed = parse_requirements(root / deps_file)
+    name = Path(deps_file).as_posix()
+    unique: dict[str, Dependency] = {}
+    for d in parsed.dependencies:
+        unique.setdefault(d.key, replace(d, source_file=name))
+    return DiscoveryResult(list(unique.values()), name, parsed.warnings)
+
+
+def discover_dependencies(
+    root: Path, include_dev: bool = False, deps_file: Path | None = None
+) -> DiscoveryResult:
     root = Path(root)
+    if deps_file is not None:
+        return _parse_file(root, deps_file)
     result = DiscoveryResult()
     pyproject = root / "pyproject.toml"
     if pyproject.exists():

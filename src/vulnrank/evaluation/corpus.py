@@ -18,6 +18,7 @@ class CorpusRepo:
     commit: str  # full 40-char SHA, never a branch name (branches move)
     as_of: str  # YYYY-MM-DD: the commit date; EPSS and KEV are taken as of this date
     subdir: str = ""  # where the Python project lives inside the repo, if not the root
+    deps_file: str = ""  # requirements file relative to subdir, if discovery would not find it
     notes: str = ""
 
     @property
@@ -39,6 +40,7 @@ def load_corpus(path: Path) -> list[CorpusRepo]:
                 commit=str(entry.get("commit", "")),
                 as_of=as_of,
                 subdir=entry.get("subdir", ""),
+                deps_file=entry.get("deps_file", ""),
                 notes=entry.get("notes", ""),
             )
         )

@@ -68,6 +68,33 @@ def parse_csv(data: bytes) -> dict[str, EpssScore]:
     return out
 
 
+def csv_path(folder: Path, date: str) -> Path:
+    return Path(folder) / f"epss_scores-{date}.csv.gz"
+
+
+def read_csv_scores(path: Path, wanted: set[str]) -> dict[str, EpssScore]:
+    """Only the wanted rows of a bulk CSV, streamed: a full file is about 230k rows or more."""
+    out: dict[str, EpssScore] = {}
+    with gzip.open(path, "rt", encoding="utf-8") as fh:
+        meta: dict[str, str] = {}
+        for line in fh:
+            if line.startswith("#"):
+                meta = dict(p.split(":", 1) for p in line[1:].strip().split(",") if ":" in p)
+                continue
+            cve, _, rest = line.partition(",")
+            if cve not in wanted:
+                continue
+            epss, percentile = rest.split(",")[:2]
+            out[cve] = EpssScore(
+                cve,
+                float(epss),
+                float(percentile),
+                meta.get("score_date", "")[:10],
+                meta.get("model_version"),
+            )
+    return out
+
+
 class EpssClient:
     def __init__(
         self,
@@ -76,16 +103,22 @@ class EpssClient:
         api_url: str = "https://api.first.org/data/v1/epss",
         ttl: int = 12 * 3600,
         offline: bool = False,
+        csv_dir: Path | None = None,
     ) -> None:
         self.http = http
         self.cache = cache
         self.api_url = api_url
         self.ttl = ttl
         self.offline = offline
+        self.csv_dir = csv_dir
 
     def get_scores(self, cves: Iterable[str], date: str | None = None) -> dict[str, EpssScore]:
         """Scores for the given CVEs. CVEs EPSS has not scored are simply absent."""
         wanted = sorted({c for c in cves if c.startswith("CVE-")})
+        if date and self.csv_dir:
+            path = csv_path(self.csv_dir, date)
+            if path.exists():
+                return read_csv_scores(path, set(wanted))
         out: dict[str, EpssScore] = {}
         ttl = None if (self.offline or date) else self.ttl  # historical scores never change
         missing: list[str] = []

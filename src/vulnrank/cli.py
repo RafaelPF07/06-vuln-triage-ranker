@@ -83,6 +83,10 @@ def scan(
     symbols: Annotated[Path | None, typer.Option(help="Extra symbols.toml to use.")] = None,
     no_reachability: Annotated[bool, typer.Option("--no-reachability")] = False,
     top: Annotated[int | None, typer.Option(help="Show only the top N findings.")] = None,
+    requirements: Annotated[
+        Path | None,
+        typer.Option(help="Requirements file to read, relative to PATH, instead of searching."),
+    ] = None,
     fail_on_kev: Annotated[
         bool, typer.Option(help="Exit 1 if any finding is in CISA KEV.")
     ] = False,
@@ -108,6 +112,7 @@ def scan(
         include_dev=include_dev,
         symbol_db_path=symbols,
         reachability=not no_reachability,
+        deps_file=requirements,
     )
     if fmt is Format.table and output is None:
         render_table(report, top=top, console=console)
@@ -165,8 +170,9 @@ def evaluate(
     corpus: Annotated[Path, typer.Argument(exists=True, dir_okay=False)] = Path("eval/corpus.toml"),
     workdir: Annotated[Path, typer.Option()] = Path("data/raw/repos"),
     outdir: Annotated[Path, typer.Option()] = Path("data/processed/eval"),
+    epss_dir: Annotated[Path, typer.Option(help="Dated EPSS CSVs.")] = Path("data/raw/epss"),
 ) -> None:
-    """Clone each pinned repo and save vulnrank + baseline reports (no metrics yet)."""
+    """Fetch each pinned repo and save its three rankings; scripts/compute_metrics.py reads them."""
     from vulnrank.evaluation.corpus import load_corpus
     from vulnrank.evaluation.harness import run_repo
 
@@ -176,7 +182,8 @@ def evaluate(
         raise typer.Exit(code=2)
     for r in repos:
         typer.echo(f"{r.name} @ {r.commit[:10]} as of {r.as_of}")
-        run_repo(r, workdir, outdir)
+        path = run_repo(r, workdir, outdir, epss_dir)
+        typer.echo(f"  wrote {path}")
 
 
 if __name__ == "__main__":

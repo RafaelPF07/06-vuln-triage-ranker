@@ -1,0 +1,193 @@
+# Candidate repositories, listed before any of them was scanned: the original list in CLAUDE.md
+# (minus sentry and airflow, too large for this machine), then well-known Python applications that
+# usually pin their dependencies. scripts/pin_corpus.py takes them in this order.
+
+[[repo]]
+name = "netbox"
+slug = "netbox-community/netbox"
+
+[[repo]]
+name = "superset"
+slug = "apache/superset"
+deps_file = "requirements/base.txt"
+
+[[repo]]
+name = "posthog"
+slug = "PostHog/posthog"
+
+[[repo]]
+name = "ctfd"
+slug = "CTFd/CTFd"
+
+[[repo]]
+name = "healthchecks"
+slug = "healthchecks/healthchecks"
+
+[[repo]]
+name = "searxng"
+slug = "searxng/searxng"
+
+[[repo]]
+name = "privacyidea"
+slug = "privacyidea/privacyidea"
+
+[[repo]]
+name = "redash"
+slug = "getredash/redash"
+
+[[repo]]
+name = "mealie"
+slug = "mealie-recipes/mealie"
+
+[[repo]]
+name = "lnbits"
+slug = "lnbits/lnbits"
+
+[[repo]]
+name = "label-studio"
+slug = "HumanSignal/label-studio"
+
+[[repo]]
+name = "saleor"
+slug = "saleor/saleor"
+
+[[repo]]
+name = "zulip"
+slug = "zulip/zulip"
+deps_file = "requirements/prod.txt"
+
+[[repo]]
+name = "changedetection"
+slug = "dgtlmoon/changedetection.io"
+
+[[repo]]
+name = "weblate"
+slug = "WeblateOrg/weblate"
+
+[[repo]]
+name = "wagtail-bakerydemo"
+slug = "wagtail/bakerydemo"
+deps_file = "requirements/base.txt"
+
+[[repo]]
+name = "open-webui"
+slug = "open-webui/open-webui"
+subdir = "backend"
+
+[[repo]]
+name = "paperless-ngx"
+slug = "paperless-ngx/paperless-ngx"
+
+[[repo]]
+name = "httpbin"
+slug = "postmanlabs/httpbin"
+
+[[repo]]
+name = "flaskbb"
+slug = "flaskbb/flaskbb"
+
+[[repo]]
+name = "pgadmin4"
+slug = "pgadmin-org/pgadmin4"
+
+[[repo]]
+name = "calibre-web"
+slug = "janeczku/calibre-web"
+
+[[repo]]
+name = "ansible-awx"
+slug = "ansible/awx"
+deps_file = "requirements/requirements.txt"
+
+[[repo]]
+name = "tandoor"
+slug = "TandoorRecipes/recipes"
+
+[[repo]]
+name = "inventree"
+slug = "inventree/InvenTree"
+
+[[repo]]
+name = "authentik"
+slug = "goauthentik/authentik"
+
+[[repo]]
+name = "bookwyrm"
+slug = "bookwyrm-social/bookwyrm"
+
+[[repo]]
+name = "indico"
+slug = "indico/indico"
+
+[[repo]]
+name = "warehouse"
+slug = "pypi/warehouse"
+deps_file = "requirements/main.txt"
+
+[[repo]]
+name = "bedrock"
+slug = "mozilla/bedrock"
+deps_file = "requirements/prod.txt"
+
+[[repo]]
+name = "kitsune"
+slug = "mozilla/kitsune"
+
+[[repo]]
+name = "addons-server"
+slug = "mozilla/addons-server"
+deps_file = "requirements/prod.txt"
+
+[[repo]]
+name = "cloud-custodian"
+slug = "cloud-custodian/cloud-custodian"
+
+[[repo]]
+name = "defectdojo"
+slug = "DefectDojo/django-DefectDojo"
+
+[[repo]]
+name = "kiwi-tcms"
+slug = "kiwitcms/Kiwi"
+deps_file = "requirements/base.txt"
+
+[[repo]]
+name = "nautobot"
+slug = "nautobot/nautobot"
+
+[[repo]]
+name = "flagsmith"
+slug = "Flagsmith/flagsmith"
+subdir = "api"
+
+[[repo]]
+name = "taiga-back"
+slug = "taigaio/taiga-back"
+
+[[repo]]
+name = "langflow"
+slug = "langflow-ai/langflow"
+
+[[repo]]
+name = "dify"
+slug = "langgenius/dify"
+subdir = "api"
+
+[[repo]]
+name = "plane"
+slug = "makeplane/plane"
+subdir = "apiserver"
+deps_file = "requirements/base.txt"
+
+[[repo]]
+name = "privategpt"
+slug = "zylon-ai/private-gpt"
+
+[[repo]]
+name = "polar"
+slug = "polarsource/polar"
+subdir = "server"
+
+[[repo]]
+name = "babybuddy"
+slug = "babybuddy/babybuddy"

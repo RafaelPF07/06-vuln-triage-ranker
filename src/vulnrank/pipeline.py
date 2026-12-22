@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 from vulnrank import __version__
-from vulnrank.baseline import rank_by_cvss
+from vulnrank.baseline import rank_by_cvss, rank_by_epss
 from vulnrank.cache import DiskCache
 from vulnrank.clients import make_http_client
 from vulnrank.clients.epss import EpssClient
@@ -30,6 +31,7 @@ from vulnrank.models import (
     Finding,
     Reachability,
     Report,
+    ScoredFinding,
 )
 from vulnrank.reachability.analyze import analyze_advisory
 from vulnrank.reachability.callgraph import build_call_graph
@@ -40,6 +42,12 @@ from vulnrank.sources.pip_audit import parse_output, run_pip_audit
 from vulnrank.symbols import load_symbol_db, symbols_for
 
 log = logging.getLogger(__name__)
+
+RANKINGS: dict[str, Callable[[Sequence[Finding]], list[ScoredFinding]]] = {
+    "vulnrank": rank,
+    "cvss-baseline": rank_by_cvss,
+    "epss-baseline": rank_by_epss,
+}
 
 
 @dataclass(slots=True)
@@ -55,7 +63,14 @@ def default_clients(settings: Settings) -> Clients:
     cache = DiskCache(settings.cache_dir)
     return Clients(
         osv=OsvClient(http, cache, settings.osv_base_url, settings.ttl_osv, settings.offline),
-        epss=EpssClient(http, cache, settings.epss_api_url, settings.ttl_epss, settings.offline),
+        epss=EpssClient(
+            http,
+            cache,
+            settings.epss_api_url,
+            settings.ttl_epss,
+            settings.offline,
+            settings.epss_csv_dir,
+        ),
         kev=KevClient(http, cache, settings.kev_url, settings.ttl_kev, settings.offline),
         nvd=NvdClient(
             http,
@@ -151,10 +166,11 @@ def scan(
     include_dev: bool = False,
     symbol_db_path: Path | None = None,
     reachability: bool = True,
+    deps_file: Path | None = None,
 ) -> Report:
     project_root = Path(project_root)
     clients = clients or default_clients(settings)
-    discovered = discover_dependencies(project_root, include_dev=include_dev)
+    discovered = discover_dependencies(project_root, include_dev=include_dev, deps_file=deps_file)
     warnings = list(discovered.warnings)
     deps = [
         replace(d, import_names=d.import_names or import_names_for(d.name))
@@ -185,7 +201,7 @@ def scan(
     if reachability:
         run_reachability(project_root, findings)
 
-    ranked = rank_by_cvss(findings) if ranking == "cvss-baseline" else rank(findings)
+    ranked = RANKINGS[ranking](findings)
     return Report(
         project=str(project_root.name),
         generated_at=datetime.now(UTC).isoformat(timespec="seconds"),

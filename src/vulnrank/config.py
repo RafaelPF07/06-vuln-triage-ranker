@@ -28,6 +28,9 @@ class Settings:
     )
     nvd_api_url: str = "https://services.nvd.nist.gov/rest/json/cves/2.0"
     nvd_api_key: str | None = None
+    # Folder with dated bulk CSVs (epss_scores-YYYY-MM-DD.csv.gz). If the file for an as-of date is
+    # there, it is used instead of the API.
+    epss_csv_dir: Path | None = None
     # Cache lifetimes in seconds. OSV advisories change rarely; EPSS and KEV update daily.
     ttl_osv: int = 24 * 3600
     ttl_epss: int = 12 * 3600
@@ -49,4 +52,5 @@ def load_settings(env_file: str | Path | None = ".env") -> Settings:
         cache_dir=cache_dir,
         offline=_flag("VULNRANK_OFFLINE"),
         nvd_api_key=os.environ.get("NVD_API_KEY") or None,
+        epss_csv_dir=Path(csv_dir) if (csv_dir := os.environ.get("VULNRANK_EPSS_DIR")) else None,
     )
