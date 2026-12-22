@@ -1,7 +1,7 @@
-"""Property tests for the CORE scoring model. xfail until Rafael implements scoring.py.
+"""Property tests for the CORE scoring model (ADR-004).
 
-These test properties any sensible formula must have, not specific numbers, so Rafael keeps
-full freedom over the formula itself.
+The first tests check properties any sensible formula must have. The last ones pin the numbers
+and missing-data rules that ADR-004 promises.
 """
 
 from dataclasses import replace
@@ -19,10 +19,11 @@ from vulnrank.models import (
     ReachabilityResult,
     Severity,
     SeverityKind,
+    VulnerableSymbol,
 )
-from vulnrank.scoring import rank, score_finding
+from vulnrank.scoring import Weights, rank, score_finding
 
-pytestmark = [pytest.mark.core, pytest.mark.xfail(reason="core: not implemented yet", strict=False)]
+pytestmark = pytest.mark.core
 
 
 def make(
@@ -115,3 +116,57 @@ def test_does_not_mutate_input() -> None:
     before = replace(f)
     score_finding(f)
     assert f == before
+
+
+def test_worked_example() -> None:
+    # 0.05 * 0.75 * 0.7 (imported, no symbols) * 1.0 (direct)
+    assert s(make()) == pytest.approx(0.05 * 0.75 * 0.7)
+
+
+def test_known_symbols_without_a_path_rank_below_unknown_symbols() -> None:
+    unknown, known = make(), make()
+    known.advisory.symbols = (VulnerableSymbol("pkg.f"),)
+    assert s(known) < s(unknown)
+    # With symbol data a found path must still beat both.
+    reached = make(reach=Reachability.REACHABLE)
+    assert s(reached) > s(unknown)
+
+
+def test_not_imported_says_less_about_a_transitive_dependency() -> None:
+    not_imported = Reachability.NOT_IMPORTED
+    imported = Reachability.IMPORTED
+    demotion_direct = s(make(reach=not_imported)) / s(make(reach=imported))
+    demotion_transitive = s(make(reach=not_imported, depth=2)) / s(make(reach=imported, depth=2))
+    assert demotion_direct < demotion_transitive < 1
+
+
+def test_github_label_used_when_there_is_no_vector() -> None:
+    f = make(cvss=None)
+    f.advisory.severities = (Severity(SeverityKind.GHSA_LABEL, None, None, "CRITICAL"),)
+    sf = score_finding(f)
+    assert sf.components["impact"] == 0.95
+    assert any("CRITICAL" in e for e in sf.explanation)
+
+
+def test_missing_values_use_the_documented_defaults() -> None:
+    c = score_finding(make(cvss=None, epss=None)).components
+    assert (c["p_exploit"], c["impact"]) == (0.01, 0.7)
+
+
+def test_unknown_depth_sits_between_direct_and_transitive() -> None:
+    f = make()
+    f.dependency = Dependency("pkg", "1.0")
+    assert s(make(depth=2)) < s(f) < s(make(depth=1))
+
+
+def test_reachable_explanation_shows_the_path() -> None:
+    f = make(reach=Reachability.REACHABLE)
+    f.reachability.paths = [["app.main", "pkg.f"]]
+    assert any("app.main -> pkg.f" in e for e in score_finding(f).explanation)
+
+
+def test_kev_tier_can_be_switched_off() -> None:
+    kev = make(cvss=1.0, kev=True, reach=Reachability.NOT_IMPORTED)
+    scary = make(vid="GHSA-ssss-ssss-ssss", cvss=10.0, epss=0.97, reach=Reachability.REACHABLE)
+    assert rank([scary, kev])[0].finding is kev
+    assert rank([scary, kev], Weights(kev_first=False))[0].finding is scary

@@ -1,7 +1,6 @@
 """End-to-end orchestration: dependencies -> advisories -> enrichment -> reachability -> ranking.
 
-PLUMBING glue. It calls Rafael's core modules (reachability.*, scoring) and falls back cleanly
-while they raise NotImplementedError, so the CLI works from day one with a CVSS-only ranking.
+PLUMBING glue around the core modules (reachability.*, scoring).
 """
 
 from __future__ import annotations
@@ -30,9 +29,13 @@ from vulnrank.models import (
     DepKind,
     Finding,
     Reachability,
-    ReachabilityResult,
     Report,
 )
+from vulnrank.reachability.analyze import analyze_advisory
+from vulnrank.reachability.callgraph import build_call_graph
+from vulnrank.reachability.imports import collect_imports, collect_imports_text
+from vulnrank.reachability.project import index_project
+from vulnrank.scoring import rank
 from vulnrank.sources.pip_audit import parse_output, run_pip_audit
 from vulnrank.symbols import load_symbol_db, symbols_for
 
@@ -110,39 +113,28 @@ def collect_findings(
     return findings
 
 
-def run_reachability(project_root: Path, findings: list[Finding], warnings: list[str]) -> None:
-    """Fill Finding.reachability using Rafael's core modules, or mark UNKNOWN until they exist."""
-    from vulnrank.reachability.analyze import analyze_advisory
-    from vulnrank.reachability.callgraph import build_call_graph
-    from vulnrank.reachability.imports import collect_imports, collect_imports_text
-    from vulnrank.reachability.project import index_project
+def run_reachability(project_root: Path, findings: list[Finding]) -> None:
+    """Fill Finding.reachability by analysing the project's own source."""
 
-    try:
-        index = index_project(project_root)
-        imports = {
-            name: collect_imports(m.source, name, m.is_package)
-            if m.tree is not None
-            else collect_imports_text(m.source, name)
-            for name, m in index.modules.items()
-        }
-        graph = build_call_graph(index, imports)
-        for f in findings:
-            f.reachability = analyze_advisory(
-                graph, imports, index.entry_points, f.dependency.import_names, f.advisory.symbols
-            )
-            if (
-                f.reachability.status is Reachability.NOT_IMPORTED
-                and f.dependency.kind is DepKind.TRANSITIVE
-            ):
-                f.reachability.caveats.append(
-                    "transitive dependency: the direct dependency may use it, so this verdict "
-                    "says little"
-                )
-    except NotImplementedError:
-        warnings.append("Reachability analysis is not implemented yet: every finding is 'unknown'.")
-        for f in findings:
-            f.reachability = ReachabilityResult(
-                Reachability.UNKNOWN, caveats=["reachability analysis not implemented"]
+    index = index_project(project_root)
+    imports = {
+        name: collect_imports(m.source, name, m.is_package)
+        if m.tree is not None
+        else collect_imports_text(m.source, name)
+        for name, m in index.modules.items()
+    }
+    graph = build_call_graph(index, imports)
+    for f in findings:
+        f.reachability = analyze_advisory(
+            graph, imports, index.entry_points, f.dependency.import_names, f.advisory.symbols
+        )
+        if (
+            f.reachability.status is Reachability.NOT_IMPORTED
+            and f.dependency.kind is DepKind.TRANSITIVE
+        ):
+            f.reachability.caveats.append(
+                "transitive dependency: the direct dependency may use it, so this verdict "
+                "says little"
             )
 
 
@@ -191,21 +183,9 @@ def scan(
         symbol_db_path=symbol_db_path,
     )
     if reachability:
-        run_reachability(project_root, findings, warnings)
+        run_reachability(project_root, findings)
 
-    used = ranking
-    if ranking == "cvss-baseline":
-        ranked = rank_by_cvss(findings)
-    else:
-        from vulnrank.scoring import rank
-
-        try:
-            ranked = rank(findings)
-        except NotImplementedError:
-            warnings.append("Scoring model is not implemented yet: ranked by CVSS only.")
-            ranked = rank_by_cvss(findings)
-            used = "cvss-baseline (fallback)"
-
+    ranked = rank_by_cvss(findings) if ranking == "cvss-baseline" else rank(findings)
     return Report(
         project=str(project_root.name),
         generated_at=datetime.now(UTC).isoformat(timespec="seconds"),
@@ -213,5 +193,5 @@ def scan(
         findings=ranked,
         dependencies_scanned=len(deps),
         warnings=warnings,
-        ranking=used,
+        ranking=ranking,
     )

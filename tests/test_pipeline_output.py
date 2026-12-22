@@ -47,13 +47,20 @@ def test_scan_enrichment(report: Report) -> None:
     assert yaml_f.dependency.import_names == ("yaml", "_yaml")
 
 
-def test_scan_falls_back_while_core_is_stubbed(report: Report) -> None:
-    # Until Rafael implements scoring/reachability the pipeline must still work.
-    if report.ranking == "cvss-baseline (fallback)":
-        assert any("not implemented" in w for w in report.warnings)
-        assert report.findings[0].finding.cvss_score == pytest.approx(9.3)
-    if any("Reachability" in w for w in report.warnings):
-        assert all(sf.finding.reachability.status is Reachability.UNKNOWN for sf in report.findings)
+def test_scan_ranks_and_explains(report: Report) -> None:
+    assert report.ranking == "vulnrank" and report.warnings == []
+    first = report.findings[0]
+    assert first.finding.advisory.id == "GHSA-j7hp-h8jx-5ppr"  # the KEV entry
+    by_package = {sf.finding.dependency.key: sf.finding.reachability for sf in report.findings}
+    assert by_package["pyyaml"].paths[0] == [
+        "sampleapp.cli.main",
+        "sampleapp.config.load_config",
+        "sampleapp.config._parse",
+        "yaml.load",
+    ]
+    assert by_package["pillow"].status is Reachability.IMPORTED
+    assert by_package["jinja2"].status is Reachability.NOT_IMPORTED
+    assert any("plugins.py" in c for c in by_package["jinja2"].caveats)
 
 
 def test_pip_audit_json_input(clients: Clients, tmp_path: Path) -> None:
