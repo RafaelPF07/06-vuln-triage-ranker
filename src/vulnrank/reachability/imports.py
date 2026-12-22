@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import ast
 import re
+import warnings
 from dataclasses import dataclass, field
 
 # Settings whose bare strings are module names the framework imports (Django).
@@ -178,7 +179,10 @@ def collect_imports(source: str, module: str, is_package: bool = False) -> Modul
     Raises SyntaxError if the source does not parse; use `collect_imports_text` for that case.
     """
     visitor = _ImportVisitor(module, is_package)
-    visitor.visit(ast.parse(source))
+    with warnings.catch_warnings():  # the scanned code's own warnings are not our user's problem
+        warnings.simplefilter("ignore", SyntaxWarning)
+        tree = ast.parse(source)
+    visitor.visit(tree)
     return visitor.out
 
 

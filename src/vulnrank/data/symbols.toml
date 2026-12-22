@@ -27,6 +27,7 @@ symbols = [
   "PIL.ImageFont.truetype",
   "PIL.ImageFont.FreeTypeFont",
   "PIL.ImageFont.ImageFont",
+  "PIL.ImageFont.load_default",
   "PIL.ImageDraw.ImageDraw.textlength",
 ]
 evidence = "https://osv.dev/vulnerability/GHSA-8ghj-p4vj-mr35 (advisory text mentions ImageFont and textlength)"
@@ -45,3 +46,162 @@ confidence = "unreviewed"
 # the flaw is in native code reached through Image.open on any WebP input, so a symbol list
 # would be "almost all of PIL.Image". Reachability for it should come back as "imported" with
 # a caveat, never "not reachable".
+
+# ---- Added 2026-12-22 for the evaluation ---------------------------------------------------
+# Drafted by Claude from the advisory text and the list of functions touched by each fix commit.
+# Chosen by frequency only (advisories on imported packages in at least 5 lagged-corpus repos,
+# scripts/list_curation_candidates.py), before any ground-truth label was computed. Rafael must
+# check each one. Lists include the public wrappers that lead to the fixed function.
+#
+# Looked at and left out on purpose, so they stay "imported, symbols unknown":
+#   Werkzeug and Django multipart/cookie parsing: the framework calls it, not the project
+#   cryptography wheels with a vulnerable OpenSSL, CVE-2023-50782: no single Python function
+#   PYSEC-2023-175 (libwebp in Pillow wheels): any WebP input
+
+["GHSA-j8r2-6x86-q33q"]
+# CVE-2023-32681. Fix in requests/sessions.py rebuild_proxies, run on every redirect.
+package = "requests"
+symbols = [
+  "requests.get", "requests.post", "requests.put", "requests.patch", "requests.delete",
+  "requests.head", "requests.options", "requests.request", "requests.Session", "requests.session",
+  "requests.sessions.Session",
+]
+evidence = "https://github.com/psf/requests/commit/74ea7cf7a6a27a4eeb2ae24e162bcc942a6706d5"
+confidence = "unreviewed"
+
+["GHSA-jh3w-4vvf-mjgr"]
+# CVE-2023-36053. Fix in django/core/validators.py (EmailValidator, URLValidator), forms.EmailField.
+package = "django"
+symbols = [
+  "django.core.validators.EmailValidator", "django.core.validators.validate_email",
+  "django.core.validators.URLValidator", "django.forms.EmailField", "django.forms.URLField",
+  "django.db.models.EmailField", "django.db.models.URLField",
+  "django.contrib.auth.models.AbstractUser",
+]
+evidence = "https://github.com/django/django/commit/454f2fb93437f98917283336201b4048293f7582"
+confidence = "unreviewed"
+
+["GHSA-r3xc-prgr-mg9p"]
+# CVE-2023-31047. Fix in django/forms/widgets.py (FileInput, ClearableFileInput).
+package = "django"
+symbols = [
+  "django.forms.FileInput", "django.forms.ClearableFileInput",
+  "django.forms.widgets.FileInput", "django.forms.widgets.ClearableFileInput",
+]
+evidence = "https://github.com/django/django/commit/21b1b1fc03e5f9e9f8c977ee6e35618dd3b353dd"
+confidence = "unreviewed"
+
+["GHSA-h8gc-pgj2-vjm3"]
+# CVE-2023-43665. Truncator(html=True); also the truncate*_html template filters (not visible).
+package = "django"
+symbols = [
+  "django.utils.text.Truncator", "django.template.defaultfilters.truncatechars_html",
+  "django.template.defaultfilters.truncatewords_html",
+]
+evidence = "https://github.com/django/django/commit/be9c27c4d18c2e6a5be8af4e53c0797440794473"
+confidence = "unreviewed"
+
+["GHSA-qmf9-6jqf-j8fq"]
+# CVE-2023-46695. UsernameField, slow only on Windows; the auth forms and LoginView use it.
+package = "django"
+symbols = [
+  "django.contrib.auth.forms.UsernameField", "django.contrib.auth.forms.AuthenticationForm",
+  "django.contrib.auth.forms.UserCreationForm", "django.contrib.auth.forms.UserChangeForm",
+  "django.contrib.auth.views.LoginView",
+]
+evidence = "https://github.com/django/django/commit/048a9ebb6ea468426cb4e57c71572cbbd975517f"
+confidence = "unreviewed"
+
+["GHSA-7h4p-27mh-hmrw"]
+# CVE-2023-41164. The fix is in repercent_broken_unicode, called by uri_to_iri.
+package = "django"
+symbols = ["django.utils.encoding.uri_to_iri", "django.utils.encoding.repercent_broken_unicode"]
+evidence = "https://github.com/django/django/commit/6f030b1149bd8fa4ba90452e77cb3edc095ce54e"
+confidence = "unreviewed"
+
+["GHSA-xxj9-f6rv-m3x4"]
+# CVE-2024-24680. Usually called from templates ({{ n|intcomma }}), which the analysis cannot see.
+package = "django"
+symbols = ["django.contrib.humanize.templatetags.humanize.intcomma"]
+evidence = "https://github.com/django/django/commit/16a8fe18a3b81250f4fa57e3f93f0599dc4895bc"
+confidence = "unreviewed"
+
+["GHSA-24wv-mv5m-xv4h"]
+# CVE-2023-28858. Only the asyncio client.
+package = "redis"
+symbols = ["redis.asyncio"]
+evidence = "https://github.com/redis/redis-py/pull/2641"
+confidence = "unreviewed"
+
+["GHSA-8fww-64cx-x8p5"]
+# CVE-2023-28859. Only the asyncio client; incomplete fix of the one above.
+package = "redis"
+symbols = ["redis.asyncio"]
+evidence = "https://github.com/redis/redis-py/pull/2666"
+confidence = "unreviewed"
+
+["GHSA-3f63-hfp8-52jq"]
+# CVE-2023-50447. PIL.ImageMath.eval with attacker-controlled environment keys.
+package = "pillow"
+symbols = ["PIL.ImageMath.eval"]
+evidence = "https://github.com/python-pillow/Pillow/commit/45c726fd4daa63236a8f3653530f297dc87b160a"
+confidence = "unreviewed"
+
+["GHSA-9v9h-cgj8-h64p"]
+# CVE-2024-0727. OpenSSL PKCS12 parsing; these are the functions of the package that parse PKCS12.
+package = "cryptography"
+symbols = [
+  "cryptography.hazmat.primitives.serialization.pkcs12.load_key_and_certificates",
+  "cryptography.hazmat.primitives.serialization.pkcs12.load_pkcs12",
+]
+evidence = "https://osv.dev/vulnerability/GHSA-9v9h-cgj8-h64p (advisory text; the fix is in OpenSSL)"
+confidence = "unreviewed"
+
+["GHSA-jfhm-5ghh-2f97"]
+# CVE-2023-49083. Both functions are named in the advisory.
+package = "cryptography"
+symbols = [
+  "cryptography.hazmat.primitives.serialization.pkcs7.load_pem_pkcs7_certificates",
+  "cryptography.hazmat.primitives.serialization.pkcs7.load_der_pkcs7_certificates",
+]
+evidence = "https://github.com/pyca/cryptography/commit/f09c261ca10a31fe41b1262306db7f8f1da0e48a"
+confidence = "unreviewed"
+
+["GHSA-6vqw-3v5j-54x4"]
+# CVE-2024-26130. Named in the advisory.
+package = "cryptography"
+symbols = [
+  "cryptography.hazmat.primitives.serialization.pkcs12.serialize_key_and_certificates",
+]
+evidence = "https://github.com/pyca/cryptography/commit/97d231672763cdb5959a3b191e692a362f1b9e55"
+confidence = "unreviewed"
+
+["GHSA-v845-jxx5-vc9f"]
+# CVE-2023-43804. Fix in util/retry.py (headers removed on redirect), used by every pool manager.
+package = "urllib3"
+symbols = [
+  "urllib3.PoolManager", "urllib3.ProxyManager", "urllib3.request", "urllib3.Retry",
+  "urllib3.poolmanager.PoolManager", "urllib3.poolmanager.ProxyManager",
+  "urllib3.util.retry.Retry", "urllib3.util.Retry",
+  "urllib3.HTTPConnectionPool", "urllib3.HTTPSConnectionPool",
+]
+evidence = "https://github.com/urllib3/urllib3/commit/01220354d389cd05474713f8c982d05c9b17aafb"
+confidence = "unreviewed"
+
+["GHSA-g4mx-q9vg-27p4"]
+# CVE-2023-45803. Fix in urlopen of connectionpool.py and poolmanager.py.
+package = "urllib3"
+symbols = [
+  "urllib3.PoolManager", "urllib3.ProxyManager", "urllib3.request",
+  "urllib3.poolmanager.PoolManager", "urllib3.poolmanager.ProxyManager",
+  "urllib3.HTTPConnectionPool", "urllib3.HTTPSConnectionPool",
+]
+evidence = "https://github.com/urllib3/urllib3/commit/4e50fbc5db74e32cabd5ccc1ab81fc103adfe0b3"
+confidence = "unreviewed"
+
+["GHSA-m2qf-hxjv-5gpq"]
+# CVE-2023-30861. Fix in SecureCookieSessionInterface.save_session; matters if the app uses session.
+package = "flask"
+symbols = ["flask.session", "flask.sessions.SecureCookieSessionInterface"]
+evidence = "https://github.com/pallets/flask/commit/70f906c51ce49c485f1d355703e9cc3386b1cc2b"
+confidence = "unreviewed"

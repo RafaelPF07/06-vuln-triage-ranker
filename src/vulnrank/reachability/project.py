@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ast
 import re
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -70,6 +71,13 @@ def module_name_for(path: Path, source_root: Path) -> str:
     return ".".join(parts)
 
 
+def parse_quietly(source: str) -> ast.Module:
+    """ast.parse without printing the scanned code's own SyntaxWarnings ("\\s" in a string)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", SyntaxWarning)
+        return ast.parse(source)
+
+
 def iter_python_files(root: Path, excludes: tuple[str, ...] = DEFAULT_EXCLUDES) -> list[Path]:
     out: list[Path] = []
     for p in sorted(root.rglob("*.py")):
@@ -110,7 +118,7 @@ def index_project(root: Path, include_tests: bool = False) -> ProjectIndex:
             continue
         source = path.read_text(encoding="utf-8-sig", errors="replace")
         try:
-            tree: ast.Module | None = ast.parse(source, filename=str(path))
+            tree: ast.Module | None = parse_quietly(source)
             err = None
         except (SyntaxError, ValueError) as exc:  # Python 2 files, templates named .py, ...
             tree, err = None, str(exc)
