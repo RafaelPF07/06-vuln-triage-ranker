@@ -176,6 +176,7 @@ class _Resolver:
     def __init__(self, scopes: dict[str, _Scope], imports: dict[str, ModuleImports]) -> None:
         self.scopes = scopes
         self._cache: dict[tuple[str, str], set[str]] = {}
+        self._partial: dict[tuple[str, str], set[str]] = {}
         self._active: set[tuple[str, str]] = set()  # names being resolved right now
         self._cut = False  # a cycle or the depth limit truncated the current answer
         self.stars = {name: [t for t, _ in mi.star_imports] for name, mi in imports.items()}
@@ -217,7 +218,9 @@ class _Resolver:
                 for b in self.targets(base, scope.parent or scope, depth + 1):
                     found = found | self.canon(f"{b}.{first}", depth + 1)
         if not found:
-            return {name}
+            # Bound here to something we cannot name (or still resolving it): unknown. Returning
+            # the name instead would let `self.x = self.x.y` grow longer on every step.
+            return set() if first in scope.assigns else {name}
         if not rest:
             return found
         return {t for f in found for t in self.canon(f"{f}.{rest}", depth + 1)}
@@ -227,11 +230,16 @@ class _Resolver:
 
         Results are cached. A name already being resolved further up the stack is cyclic
         (`qs = qs.filter()`, modules importing each other) and adds nothing new. An answer cut
-        short that way is only complete for the outermost name, so only that one is cached.
+        short that way is only complete for the outermost name, so only that one is cached for
+        good; the others are remembered until the outermost call ends, which keeps large import
+        cycles from being explored again and again.
         """
         key = scope.name, name
         if key in self._cache:
             return self._cache[key]
+        if key in self._partial:
+            self._cut = True
+            return self._partial[key]
         if key in self._active or depth > _MAX_DEPTH:
             self._cut = True
             return set()
@@ -242,6 +250,10 @@ class _Resolver:
         self._active.discard(key)
         if not self._cut or not self._active:
             self._cache[key] = out
+        else:
+            self._partial[key] = out
+        if not self._active:
+            self._partial.clear()
         return out
 
     def _bound(self, scope: _Scope, name: str, depth: int) -> set[str]:

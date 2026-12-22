@@ -128,6 +128,13 @@ def test_cyclic_aliases_terminate(tmp_path: Path) -> None:
     assert "p.b" in p.edges("p.a")
 
 
+def test_self_referential_attributes_do_not_explode(tmp_path: Path) -> None:
+    # Found in the evaluation: this shape made the resolver run for minutes.
+    body = "".join(f"        self.{a} = self.{b}.{a}\n" for a in "abcd" for b in "abcd")
+    p = one(tmp_path, f"class C:\n    def go(self):\n{body}        self.a.b.c.d.a()\n")
+    assert p.edges("m.C") == {"m.C.go"}
+
+
 # ---- classes ------------------------------------------------------------------------------
 
 

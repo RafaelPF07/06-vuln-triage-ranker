@@ -45,8 +45,13 @@ runs:
       shell: bash
       env:
         VULNRANK_CACHE_DIR: ${{ runner.temp }}/vulnrank-cache
+        # Inputs go through the environment, not into the script text, so a crafted value
+        # cannot inject shell commands.
+        SCAN_PATH: ${{ inputs.path }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
+        FAIL_ON_KEV: ${{ inputs.fail-on-kev }}
       run: |
-        args=(scan "${{ inputs.path }}" --format sarif --output "${{ inputs.sarif-file }}")
-        if [ "${{ inputs.fail-on-kev }}" = "true" ]; then args+=(--fail-on-kev); fi
+        vulnrank scan "$SCAN_PATH" --format markdown --top 20 >> "$GITHUB_STEP_SUMMARY" || true
+        args=(scan "$SCAN_PATH" --format sarif --output "$SARIF_FILE")
+        if [ "$FAIL_ON_KEV" = "true" ]; then args+=(--fail-on-kev); fi
         vulnrank "${args[@]}"
-        vulnrank scan "${{ inputs.path }}" --format markdown --top 20 >> "$GITHUB_STEP_SUMMARY" || true
