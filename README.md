@@ -15,16 +15,84 @@ It also accounts for dependency depth (direct vs transitive) and outputs a ranke
 
 ## Results
 
-Evaluated on [N] open-source Python applications pinned to commits from [YEAR RANGE], against plain CVSS ordering:
+**In short: on this evaluation vulnrank beats sorting by CVSS, and does not beat sorting by EPSS alone.** The evidence is thin: the headline rests on 5 repositories and 2 distinct CVEs.
 
-| Metric | CVSS baseline | vulnrank |
+Setup: 29 open-source Python applications, each at its last commit before 2023-03-01, ranked with what was known on 2024-02-29 (dated EPSS and KEV). That is a team one year behind on updates. 653 findings, 111 distinct advisories. A finding counts as "mattered later" if its EPSS was below 0.1 (or missing) on that day and reached 0.1 or more on a monthly snapshot in the following year (label L2).
+
+| Mean per repo, 5 repos with such a finding | vulnrank | CVSS only | EPSS only | Random |
+|---|---|---|---|---|
+| Findings to read until all are found | 2.8 (1.4 to 5.0) | 8.0 (5.2 to 10.8) | **2.6** (1.4 to 4.4) | 16.1 (12.1 to 20.1) |
+| Share of the list to read | 11% (4 to 21) | 26% (18 to 35) | 10% (4 to 18) | 52% (51 to 52) |
+| nDCG@10 | 0.65 (0.45 to 0.85) | 0.23 (0.06 to 0.41) | 0.65 (0.47 to 0.85) | 0.16 (0.12 to 0.21) |
+
+| vulnrank minus baseline | Findings to read | Repos better / equal / worse |
 |---|---|---|
-| Fixes needed to cover all later-KEV findings | [X] | [Y] |
-| nDCG@10 (ground truth: [LABEL]) | [X] | [Y] |
-| Findings marked not reachable (manually checked sample: [precision]) | n/a | [Z]% |
+| vs CVSS only | -5.2 (-9.2 to -0.4) | 4 / 0 / 1 |
+| vs EPSS only | +0.2 (0.0 to 0.6) | 0 / 4 / 1 |
 
-See `docs/DECISIONS.md` for the scoring formula and `CLAUDE.md` for the evaluation method.
+As a share of the list, the difference from CVSS is not clear: -15 points, interval -28 to +2.
 
+All repos merged into one list of 653: to find all 5, read 152 with vulnrank, 191 with CVSS, 92 with EPSS. To find 80% of them: 24, 190 and 24.
+
+Brackets are 95% bootstrap intervals over repositories (10,000 resamples).
+
+![Findings to read per ranking, and rank stability under weight changes](docs/images/results.png)
+
+What to keep in mind:
+
+- **The label favours EPSS.** It is made from later EPSS scores, and EPSS predicts itself. A win over CVSS on this label is weak evidence that the order is better in reality. The better label, "added to CISA KEV later", had **0** positives among the 653 findings.
+- **Two CVEs decide the result.** CVE-2024-23334 (aiohttp) is the positive in 4 of the 5 repos. Without it one repo is left, and there CVSS wins (3 findings against 7). The intervals resample repos, not CVEs, so they are too narrow.
+- **When advisories published after the ranking date are included** (4,104 findings; most had no EPSS score yet), 5 repos have a later-KEV finding, again from 2 CVEs. Findings to read: vulnrank 46, CVSS 38, EPSS 50, random 70. The differences between vulnrank and both baselines have intervals that include zero: no winner.
+- **Freshly updated projects show nothing.** At their last commit before 2024-03-01, 30 repos had 122 known findings and one positive, and all three rankings gave it the same place within its repo.
+- **Reachability changes the order but was not shown to improve it.** Switching it off moves the headline from 2.8 to 3.0 (an exploratory check, made after seeing the result).
+
+The weights were fixed and committed before any repository was scanned, and were not changed afterwards.
+
+### How good is "not reachable"?
+
+390 of the 653 findings (60%) were not imported, or imported with no path to a known vulnerable function. 30 were sampled, 15 of each kind. **Labelled by Claude from the source code, awaiting Rafael's check.**
+
+| Verdict | The statement about the project's own code is true | The vulnerable code cannot run at all |
+|---|---|---|
+| Not imported | 15 of 15 (80% to 100%) | **2 of 15** (4% to 38%); 6 do run through another component, 7 unclear |
+| Imported, no path to the function | 15 of 15 (80% to 100%) | 15 of 15 (80% to 100%) |
+
+So "not imported" is a fact about your code, not a safety statement. Django opens uploads with Pillow for projects that never write `import PIL`. This is why vulnrank demotes these findings and never hides them. "No path to the function" is much stronger evidence, but it needs symbol data, which 308 of the 653 findings had.
+
+### Stability
+
+Changing one weight by +/-50% keeps a mean Kendall tau of 0.84 or more with the default order, and at least 91% of the top 10. The first item changes in at most 3 of 29 repos.
+
+### Reproduce
+
+```powershell
+uv run python scripts\fetch_eval_data.py
+uv run vulnrank eval eval\corpus_lagged.toml --workdir data\raw\repos-lagged --outdir data\processed\eval-lagged
+uv run vulnrank eval eval\corpus.toml
+uv run python scripts\compute_metrics.py      # eval\results.json: every number in the tables above
+uv run python scripts\sensitivity.py          # eval\sensitivity.json
+uv run python scripts\exploratory.py          # eval\exploratory.json: leave one CVE out, ablation
+uv run python scripts\sample_unreachable.py   # the 30 sampled verdicts
+uv run python scripts\review_precision.py     # precision from eval\reachability_review.csv
+uv run --group eval python scripts\plot_results.py
+```
+
+OSV is a live database, so a new run can return slightly different findings. The repositories are only parsed; nothing from them is installed or run. Results are aggregates on purpose: old commits of these projects say nothing about their current versions.
+
+## Example
+
+`tests\fixtures\sample_project`, scanned on 2026-12-22 (63 findings in 3 packages). The libwebp flaw in Pillow, which is known to be exploited, is number 1 here and number 9 when sorting by CVSS.
+
+```text
+#  ID                   Package        KEV  EPSS          CVSS  Reach      Score  Fix
+1  GHSA-j7hp-h8jx-5ppr  pillow==9.5.0  YES  1.000 (p100)  8.8   imported   0.616  >= 10.0.1
+2  GHSA-8q59-q68h-6hv4  pyyaml==5.3         0.062 (p94)   9.3   reachable  0.058  >= 5.4
+3  GHSA-6757-jp84-gxfx  pyyaml==5.3         0.047 (p92)   9.3   imported   0.031  >= 5.3.1
+```
+
+## How the score works
+
+`risk = p_exploit x CVSS/10 x reachability factor x depth factor`, and findings in CISA KEV always come first. `p_exploit` is the EPSS probability. Missing data gets an explicit default (EPSS 0.01, CVSS 7.0) that the explanation shows. The reasons for each value, and the alternatives, are in [docs/DECISIONS.md](docs/DECISIONS.md).
 ## Quick start
 
 ```powershell
@@ -42,8 +110,30 @@ See `docs/examples/vulnrank-workflow.yml`. The action writes SARIF, which `githu
 
 ## Limits
 
-Static reachability cannot see dynamic imports, `getattr` with computed names, plugin systems, template code, or native-code paths. vulnrank demotes findings it believes unreachable; it never hides them. Most PyPI advisories do not list affected functions, so vulnrank ships a small curated symbol list; without symbol data the best verdict is "imported".
+"Not reachable" is a **static estimate**, not proof. The analysis cannot see:
 
-## Status
+- imports and `getattr` with names computed at run time, `setattr`, monkey patching, `exec`, `eval`, pickle
+- plugin systems and task names given as strings (Django app lists are partly covered)
+- template code: `{{ x|xmlattr }}` calls a Python function with no Python call site
+- calls a framework or another dependency makes on your behalf
+- native code behind ordinary calls (libwebp under `PIL.Image.open`)
+- methods called on objects of unknown type
 
-[Work in progress. Built by Rafael Pontes Fernandes.]
+It leans the other way where it can: using a class marks all its methods as reachable, so "reachable" is over-reported.
+
+Other limits:
+
+- Most PyPI advisories do not name the affected functions. vulnrank ships a small curated list (`src/vulnrank/data/symbols.toml`); the entries were drafted by Claude from the fix commits and are not yet reviewed. Without an entry the best verdict is "imported".
+- The default for a missing EPSS score (0.01) is higher than many real scores, so unscored findings can sit above scored ones.
+- A few advisories exist only as PYSEC records without CVSS or an alias, and can appear twice (libwebp in Pillow does).
+- Unpinned requirements cannot be checked and give a warning. Environment markers are ignored, and optional extras count as direct dependencies.
+
+## Data sources
+
+Advisories from [OSV](https://osv.dev), which aggregates the GitHub Advisory Database and the PyPA advisory database. Exploit probabilities from [EPSS by FIRST](https://www.first.org/epss/). Known exploited vulnerabilities from the [CISA KEV catalogue](https://www.cisa.gov/known-exploited-vulnerabilities-catalog). None of them endorses this project. NVD is optional (`--nvd`) and was not used for these results.
+
+## Status and authorship
+
+Owner: Rafael Pontes Fernandes. The code, including the core modules (import resolution, call graph, verdicts, scoring, metrics), and the evaluation were written by Claude (Anthropic) at Rafael's request; see ADR-007. `docs/STUDY_NOTES.md` explains the core.
+
+Not done yet: testing the GitHub Action on a real repository, screenshots of the Security tab, and Rafael's review of the labels, symbols and decisions. Steps are in `docs/SHIP_CHECKLIST.md`.

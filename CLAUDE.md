@@ -37,6 +37,8 @@ Interviewers will ask Rafael to explain the heart of this project line by line. 
 | `src/vulnrank/evaluation/metrics.py` | Ranking metrics; plus the evaluation methodology and ground-truth definition (docs/DECISIONS.md ADR-006) |
 | `src/vulnrank/data/symbols.toml` entries used in the evaluation | Research: which functions each advisory affects, with evidence. Claude may draft entries with a link to the fix diff; Rafael checks each one |
 
+**Status 2026-12-22:** Rafael asked for all core modules to be written ("Write it all, plus study notes"); Claude wrote them (ADR-007). For later sessions the rule above applies again. The exercises are in `docs/STUDY_NOTES.md`.
+
 **PLUMBING modules. Claude writes these freely**, with tests:
 
 | Plumbing module | Status at scaffold |
@@ -48,10 +50,10 @@ Interviewers will ask Rafael to explain the heart of this project line by line. 
 | `import_names.py`, `symbols.py` (loader) | implemented, tested |
 | `reachability/project.py` (file index, entry points) | implemented, tested |
 | `baseline.py` (CVSS-only ranking) | implemented, tested |
-| `pipeline.py` (glue; falls back while core raises NotImplementedError) | implemented, tested |
+| `pipeline.py` (glue) | implemented, tested |
 | `output/` (table, markdown, json, sarif) | implemented, tested; SARIF validated against the OASIS schema |
 | `cli.py`, `action.yml`, `.github/workflows/ci.yml` | implemented; CLI partly tested |
-| `evaluation/corpus.py`, `evaluation/harness.py` | implemented; harness needs network and git, untested |
+| `evaluation/corpus.py`, `evaluation/harness.py` | implemented, tested (harness tests need git on PATH) |
 | Plots, analysis scripts that only format results | Claude writes them; Rafael writes any script that computes a metric |
 
 If Rafael asks for something that blurs the line (for example "make the pipeline pass reachability caveats into SARIF"), that is plumbing. If a change alters what the score or a verdict means, it is core.

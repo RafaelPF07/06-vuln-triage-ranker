@@ -107,3 +107,25 @@ Date: 2026-12-22    Status: accepted
 Context: CLAUDE.md section 3 reserves the core modules for Rafael unless they say otherwise in the current session.
 Decision: Rafael chose "Write it all, plus study notes" for this session. Claude therefore wrote `reachability/imports.py`, `callgraph.py`, `analyze.py`, `scoring.py`, `evaluation/metrics.py`, the metric scripts, the ADR-004/005/006 text and the new `symbols.toml` drafts.
 Consequences: The project must not be presented as hand-written by Rafael. `docs/STUDY_NOTES.md` contains the explanations and re-implementation exercises; the milestone items that are about Rafael's own understanding stay unticked in PLAN.md.
+
+### ADR-006 notes added during the evaluation
+Date: 2026-12-22
+- **Missing EPSS day.** EPSS published no scores for 2024-12-01 (neither the archive nor the API has them); the follow-up snapshot of that month is 2024-12-02.
+- **Counts moved.** The amendment above says 124 known findings in the current scenario. The final run, a few hours later and with more curated symbols, has 122. OSV is a live database; the exact cause was not traced. The published figures come from the final run.
+- **Symbol curation rule.** Advisories of packages imported in at least 5 lagged repos, most frequent first (`scripts/list_curation_candidates.py`), with an identifiable Python function. 16 entries were added and one extended, all before any label was computed. Advisories where a framework calls the code (Werkzeug and Django request parsing) or the flaw is native were left without symbols, because "no path found" would be misleading there.
+- **Reachability review.** 30 verdicts, 15 per kind, seed 7. Drawn and labelled before the ranking metrics were run. No code changed as a result.
+
+## ADR-008: What the evaluation showed, and what was not changed
+Date: 2026-12-22    Status: accepted (Claude; Rafael to review)
+Context: L1 has 0 positives in the headline population, so by the rule fixed in ADR-006 the headline label is L2. It has 5 positives in 5 repos, from 2 CVEs.
+Findings (`eval/results.json`): vulnrank needs 2.8 findings per repo, CVSS-only 8.0, EPSS-only 2.6. Pooled: 152, 191, 92. **vulnrank does not beat EPSS-only**, and on the pooled list it is worse. ADR-004 predicted an order close to EPSS; the data do not show that the extra signals help with this label. The label also says nothing about reachability: EPSS does not know a project's code, so a correct "not reachable" demotion of a positive counts as a mistake.
+Weakness found: with later advisories included, one repo's positive has a real EPSS score of 0.002 and lands below dozens of unscored findings, which get the default 0.01. The default is too high when most findings are unscored.
+Decision: keep the weights. Changing the default now would be tuning on the test set. A change needs new data and a separately labelled second result.
+Alternatives: dropping L2 after seeing it (cherry-picking); headlining L3, where vulnrank and EPSS-only both look excellent (circular).
+Consequences: the honest claim is "better than CVSS on an EPSS-based label, no better than EPSS". What vulnrank adds over EPSS is the explanation, the KEV tier, a rule for unscored findings and the evidence about the code. A test of reachability needs labels about reachability, such as more manual reviews.
+
+## ADR-009: Bugs found by the evaluation, and one replaced test
+Date: 2026-12-22    Status: accepted
+- The call graph was slow on large projects and grew without limit on `self.x = self.x.y` and on modules importing each other. Lookups are now cached and cycles cut; regression tests are in `tests/test_callgraph.py`.
+- Many distribution names were missing from `import_names.KNOWN` and would have given false "not imported" verdicts.
+- `tests/test_pipeline_output.py` had a test that the pipeline falls back to CVSS while the core is a stub. The fallback is gone, so `test_scan_ranks_and_explains` replaced it. No other scaffold test was removed or loosened.
