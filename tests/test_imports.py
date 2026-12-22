@@ -1,14 +1,14 @@
-"""Tests for the CORE import resolver. They xfail until Rafael implements imports.py.
-
-When a test starts passing, pytest reports it as XPASS. Once a whole file passes, delete its
-xfail marker so a later regression shows up as a real failure.
-"""
+"""Tests for the CORE import resolver."""
 
 import pytest
 
-from vulnrank.reachability.imports import collect_imports, resolve_relative
+from vulnrank.reachability.imports import (
+    collect_imports,
+    collect_imports_text,
+    resolve_relative,
+)
 
-pytestmark = [pytest.mark.core, pytest.mark.xfail(reason="core: not implemented yet", strict=False)]
+pytestmark = pytest.mark.core
 
 
 def targets(src: str, module: str = "pkg.mod", is_package: bool = False) -> dict[str, str]:
@@ -94,3 +94,46 @@ def test_imported_modules() -> None:
 def test_does_not_execute_code() -> None:
     # A side effect at import time must not run: collect_imports only parses.
     collect_imports("raise SystemExit('executed!')\nimport yaml", "m")
+
+
+def test_dotted_import_keeps_full_name_for_import_check() -> None:
+    mi = collect_imports("import google.protobuf.message", "m")
+    assert {b.target for b in mi.bindings} == {"google"}
+    assert "google.protobuf.message" in mi.imported_modules()
+
+
+def test_method_scope_recorded() -> None:
+    src = "class C:\n    async def go(self):\n        from yaml import load\n"
+    (b,) = collect_imports(src, "m").bindings
+    assert (b.scope, b.target) == ("m.C.go", "yaml.load")
+
+
+def test_relative_import_above_top_is_recorded_not_raised() -> None:
+    mi = collect_imports("from ... import x", "pkg.mod")
+    assert mi.bindings == [] and "not resolved" in mi.dynamic[0][1]
+
+
+def test_resolve_relative_rejects_level_zero() -> None:
+    with pytest.raises(ValueError):
+        resolve_relative("a.b", False, 0, "x")
+
+
+def test_relative_dynamic_import_literal() -> None:
+    src = "import_module('.config', __package__)\nimport_module('...x', p)\nimport_module()\n"
+    mi = collect_imports(src, "pkg.mod")
+    assert {b.target for b in mi.bindings} == {"pkg.config"}
+    assert len(mi.dynamic) == 3
+
+
+def test_app_list_and_dotted_strings_recorded() -> None:
+    src = "INSTALLED_APPS = ['rest_framework', 'a.b']\nname = 'redis'\nINSTALLED_APPS += ['x']\n"
+    refs = {s for s, _ in collect_imports(src, "settings").string_refs}
+    assert refs == {"rest_framework", "a.b", "x"}  # a bare string elsewhere is not an import
+
+
+def test_text_fallback_reads_unparseable_file() -> None:
+    src = "import yaml, os.path as p\nfrom PIL.Image import open\nprint 'python 2'\n"
+    with pytest.raises(SyntaxError):
+        collect_imports(src, "m")
+    mi = collect_imports_text(src, "m")
+    assert mi.imported_modules() == {"yaml", "os.path", "PIL.Image"}
