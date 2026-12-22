@@ -10,7 +10,7 @@ Replace `<you>` with the GitHub user name.
 - [ ] Check the entries in `src/vulnrank/data/symbols.toml` against their evidence links, then change `confidence`.
 - [ ] Check the 30 reachability labels in `eval/reachability_review.csv` (labelled by Claude) and correct the README figure if you disagree.
 - [ ] Decide whether `CLAUDE.md`, `docs/LEARNING.md` and `docs/LOG.md` should be public. They contain planning notes and career goals.
-- [ ] Add a `LICENSE` file (pyproject.toml says MIT; the file does not exist).
+- [x] Add a `LICENSE` file (MIT).
 
 ## 1. Create the repository
 
