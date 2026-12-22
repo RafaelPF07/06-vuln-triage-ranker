@@ -35,7 +35,7 @@ from vulnrank.models import (
 )
 from vulnrank.reachability.analyze import analyze_advisory
 from vulnrank.reachability.callgraph import build_call_graph
-from vulnrank.reachability.imports import collect_imports, collect_imports_text
+from vulnrank.reachability.imports import project_imports
 from vulnrank.reachability.project import index_project
 from vulnrank.scoring import rank
 from vulnrank.sources.pip_audit import parse_output, run_pip_audit
@@ -132,12 +132,7 @@ def run_reachability(project_root: Path, findings: list[Finding]) -> None:
     """Fill Finding.reachability by analysing the project's own source."""
 
     index = index_project(project_root)
-    imports = {
-        name: collect_imports(m.source, name, m.is_package)
-        if m.tree is not None
-        else collect_imports_text(m.source, name)
-        for name, m in index.modules.items()
-    }
+    imports = project_imports(index)
     graph = build_call_graph(index, imports)
     for f in findings:
         f.reachability = analyze_advisory(

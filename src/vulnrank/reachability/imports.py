@@ -14,6 +14,7 @@ on this being right. The code under analysis is only parsed, never imported or r
     import inside a function         -> binding belongs to that function's scope
     try: import a as j / except: import b as j   -> both bindings are kept
     importlib.import_module("x")     -> dynamic; a literal argument also gives a binding
+    global yaml; import yaml         -> the binding belongs to the module, not the function
 
 Not visible statically (recorded or caveated, never guessed): imports built from variables,
 plugin systems, `exec`/`eval`, `sys.modules` tricks.
@@ -23,8 +24,9 @@ from __future__ import annotations
 
 import ast
 import re
-import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+
+from vulnrank.reachability.project import ProjectIndex, parse_quietly
 
 # Settings whose bare strings are module names the framework imports (Django).
 _APP_LISTS = {"INSTALLED_APPS", "THIRD_PARTY_APPS", "DJANGO_APPS", "MIDDLEWARE", "EXTRA_APPS"}
@@ -89,19 +91,26 @@ class _ImportVisitor(ast.NodeVisitor):
         self.out = ModuleImports(module)
         self.is_package = is_package
         self.scope = [module]
+        self.globals: list[set[str]] = [set()]  # names declared `global`, per open scope
+        self.importers = {"import_module", "__import__"}  # and what they were renamed to
 
     def _bind(self, local: str, target: str, lineno: int) -> None:
-        scope = ".".join(self.scope)
+        scope = self.out.module if local in self.globals[-1] else ".".join(self.scope)
         self.out.bindings.append(ImportBinding(local, target, self.out.module, scope, lineno))
 
     def _visit_scope(self, node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> None:
         self.scope.append(node.name)
+        self.globals.append(set())
         self.generic_visit(node)
+        self.globals.pop()
         self.scope.pop()
 
     visit_FunctionDef = _visit_scope
     visit_AsyncFunctionDef = _visit_scope
     visit_ClassDef = _visit_scope
+
+    def visit_Global(self, node: ast.Global) -> None:
+        self.globals[-1].update(node.names)
 
     def visit_Import(self, node: ast.Import) -> None:
         for alias in node.names:
@@ -127,11 +136,13 @@ class _ImportVisitor(ast.NodeVisitor):
                 self.out.star_imports.append((base, node.lineno))
             else:
                 self._bind(alias.asname or alias.name, f"{base}.{alias.name}", node.lineno)
+                if (base, alias.name) == ("importlib", "import_module"):
+                    self.importers.add(alias.asname or alias.name)
 
     def visit_Call(self, node: ast.Call) -> None:
         func = node.func
         name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-        if name in ("import_module", "__import__"):
+        if name in self.importers:
             self._dynamic(node.args[0] if node.args else None, node.lineno)
         self.generic_visit(node)
 
@@ -179,10 +190,7 @@ def collect_imports(source: str, module: str, is_package: bool = False) -> Modul
     Raises SyntaxError if the source does not parse; use `collect_imports_text` for that case.
     """
     visitor = _ImportVisitor(module, is_package)
-    with warnings.catch_warnings():  # the scanned code's own warnings are not our user's problem
-        warnings.simplefilter("ignore", SyntaxWarning)
-        tree = ast.parse(source)
-    visitor.visit(tree)
+    visitor.visit(parse_quietly(source))
     return visitor.out
 
 
@@ -201,4 +209,44 @@ def collect_imports_text(source: str, module: str) -> ModuleImports:
         for name in (part.split()[0] for part in listed if part.strip()):
             top = name.partition(".")[0]
             out.bindings.append(ImportBinding(top, name, module, module, lineno))
+    return out
+
+
+def _add_siblings(mi: ModuleImports, modules: set[str]) -> None:
+    """`python backend/main.py` puts backend/ on the import path, so there `import helper` finds
+    backend/helper.py, which is indexed as "backend.helper". Whether the file is started that way
+    is not known, so the plain reading is kept too: a name may refer to both."""
+    folder = mi.module.rpartition(".")[0]
+    if not folder:
+        return
+
+    def sibling(target: str) -> str | None:
+        top = target.partition(".")[0]
+        found = top not in modules and f"{folder}.{top}" in modules
+        return f"{folder}.{target}" if found else None
+
+    mi.bindings += [
+        replace(b, target=other) for b in mi.bindings if (other := sibling(b.target)) is not None
+    ]
+    mi.star_imports += [
+        (other, line) for name, line in mi.star_imports if (other := sibling(name)) is not None
+    ]
+    mi.modules += [
+        (other, scope, line)
+        for name, scope, line in mi.modules
+        if (other := sibling(name)) is not None
+    ]
+
+
+def project_imports(index: ProjectIndex) -> dict[str, ModuleImports]:
+    """The imports of every indexed module, including those `ast` could not parse."""
+    out: dict[str, ModuleImports] = {}
+    modules = set(index.modules)
+    for name, m in index.modules.items():
+        if m.tree is None:
+            out[name] = collect_imports_text(m.source, name)
+            continue
+        out[name] = collect_imports(m.source, name, m.is_package)
+        if not m.is_package:
+            _add_siblings(out[name], modules)
     return out

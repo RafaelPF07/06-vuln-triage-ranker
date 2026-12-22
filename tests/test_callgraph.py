@@ -7,7 +7,7 @@ import pytest
 from vulnrank.models import Reachability, ReachabilityResult, VulnerableSymbol
 from vulnrank.reachability.analyze import analyze_advisory, find_paths
 from vulnrank.reachability.callgraph import CallGraph, build_call_graph
-from vulnrank.reachability.imports import collect_imports, collect_imports_text
+from vulnrank.reachability.imports import project_imports
 from vulnrank.reachability.project import index_project
 
 pytestmark = pytest.mark.core
@@ -20,12 +20,7 @@ class Project:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(source, encoding="utf-8")
         self.index = index_project(root)
-        self.imports = {
-            n: collect_imports(m.source, n, m.is_package)
-            if m.tree is not None
-            else collect_imports_text(m.source, n)
-            for n, m in self.index.modules.items()
-        }
+        self.imports = project_imports(self.index)
         self.graph: CallGraph = build_call_graph(self.index, self.imports)
 
     def edges(self, node: str) -> set[str]:
@@ -292,3 +287,88 @@ def test_find_paths_ignores_unknown_sources_and_finds_source_itself() -> None:
 def test_same_package_name_twice_in_monorepo(tmp_path: Path) -> None:
     files = {"one/app/__init__.py": "", "two/app/__init__.py": "import yaml\n"}
     assert set(Project(tmp_path, files).index.modules) == {"app", "two.app"}
+
+
+# ---- false "no path" verdicts found in the December 2026 review ---------------------------
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        # A literal dynamic import is an ordinary import.
+        "import importlib\ndef main():\n    y = importlib.import_module('yaml')\n    y.load('')\n",
+        "def main():\n    __import__('yaml').load('')\n",
+        "from importlib import import_module as im\ndef main():\n    im('yaml').load('')\n",
+        # A name declared `global` belongs to the module, whichever function binds it.
+        "def setup():\n    global yaml\n    import yaml\ndef main():\n    setup()\n    yaml.load('')\n",
+        "import yaml\nlib = None\ndef setup():\n    global lib\n    lib = yaml.YAML()\n"
+        "def main():\n    setup()\n    lib.load('')\n",
+    ],
+)
+def test_lazy_imports_are_followed(tmp_path: Path, source: str) -> None:
+    r = one(tmp_path, source + MAIN).verdict("yaml", "yaml.load", "yaml.YAML.load")
+    assert r.status is Reachability.REACHABLE
+    assert r.paths[0][-1] in ("yaml.load", "yaml.YAML.load")
+
+
+def test_sibling_import_in_a_folder_without_init(tmp_path: Path) -> None:
+    # `python backend/main.py` puts backend/ on the path, so `import helper` finds the file.
+    p = Project(
+        tmp_path,
+        {
+            "backend/main.py": "import helper\nfrom helper import go\ndef main():\n    go('')\n"
+            + MAIN,
+            "backend/helper.py": "import yaml\ndef go(x):\n    yaml.load(x)\n",
+        },
+    )
+    r = p.verdict("yaml", "yaml.load")
+    assert r.status is Reachability.REACHABLE
+    assert r.paths[0] == ["backend.main", "backend.main.main", "backend.helper.go", "yaml.load"]
+
+
+@pytest.mark.parametrize(
+    "files",
+    [
+        {"pyproject.toml": "[project]\nname='p'\n[project.scripts]\np = 'p.cli:main [extra]'\n"},
+        {"pyproject.toml": "[project]\nname='p'\n[project.entry-points.'x.y']\np = 'p.cli:main'\n"},
+        {
+            "pyproject.toml": "[tool.poetry]\nname='p'\n[tool.poetry.plugins.'x.y']\np = 'p.cli:main'\n"
+        },
+        {"setup.cfg": "[options.entry_points]\nconsole_scripts =\n    p = p.cli:main\n"},
+        {
+            "setup.py": "from setuptools import setup\n"
+            "setup(entry_points={'console_scripts': ['p = p.cli:main']})\n"
+        },
+        {
+            "setup.py": "import setuptools as s\ns.setup(entry_points='[console_scripts]\\np=p.cli:main')\n"
+        },
+    ],
+)
+def test_every_way_to_declare_an_entry_point(tmp_path: Path, files: dict[str, str]) -> None:
+    # The stray script matters: with it, a missed entry point gave "no path", not "unknown".
+    code = {
+        "p/__init__.py": "",
+        "p/cli.py": "import yaml\ndef main():\n    yaml.load('')\n",
+        "tools/stray.py": "def main(): pass\n" + MAIN,
+    }
+    r = Project(tmp_path, files | code).verdict("yaml", "yaml.load")
+    assert r.status is Reachability.REACHABLE
+
+
+@pytest.mark.parametrize(
+    "test", ["'__main__' == __name__", "__name__ == '__main__' and not __debug__"]
+)
+def test_unusual_main_guards(tmp_path: Path, test: str) -> None:
+    src = f"import yaml\nif {test}:\n    yaml.load('')\n"
+    assert one(tmp_path, src).verdict("yaml", "yaml.load").status is Reachability.REACHABLE
+
+
+def test_package_called_build_is_analysed(tmp_path: Path) -> None:
+    files = {
+        "app/__init__.py": "",
+        "app/build/__init__.py": "import yaml\n",
+        "build/lib/app/copy.py": "import lxml\n",
+    }
+    p = Project(tmp_path, files)
+    assert p.verdict("yaml").status is Reachability.IMPORTED
+    assert p.verdict("lxml").status is Reachability.NOT_IMPORTED  # a build output folder

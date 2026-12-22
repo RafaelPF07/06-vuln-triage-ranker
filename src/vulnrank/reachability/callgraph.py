@@ -92,6 +92,7 @@ class _Scope:
     assigns: dict[str, list[tuple[ast.expr, _Scope]]] = field(default_factory=dict)
     bases: list[ast.expr] = field(default_factory=list)  # classes only
     self_name: str | None = None  # methods only: usually "self" or "cls"
+    globals: set[str] = field(default_factory=set)  # names declared `global` here
 
 
 class _Collector(ast.NodeVisitor):
@@ -99,7 +100,7 @@ class _Collector(ast.NodeVisitor):
 
     def __init__(self, scopes: dict[str, _Scope], module: str) -> None:
         self.scopes = scopes
-        self.scope = scopes.setdefault(module, _Scope(module, "module"))
+        self.scope = self.module = scopes.setdefault(module, _Scope(module, "module"))
 
     def _enter(self, node: _FuncNode | ast.ClassDef, kind: str) -> _Scope:
         self.scope.defs.add(node.name)
@@ -151,8 +152,13 @@ class _Collector(ast.NodeVisitor):
             and self.scope.parent is not None
         ):
             scope, name = self.scope.parent, target.attr  # self.x = ... belongs to the class
+        if name in scope.globals:
+            scope = self.module
         if name:
             scope.assigns.setdefault(name, []).append((value, self.scope))
+
+    def visit_Global(self, node: ast.Global) -> None:
+        self.scope.globals.update(node.names)
 
     def visit_Assign(self, node: ast.Assign) -> None:
         for target in node.targets:
@@ -317,6 +323,13 @@ class _Resolver:
                 where = cls.parent if cls is not None and cls.parent is not None else scope
                 return {t for b in bases for t in self.targets(b, where, depth + 1)}
             called = self.targets(expr.func, scope, depth + 1)
+            builtin = isinstance(expr.func, ast.Name) and expr.func.id == "__import__"
+            if (builtin or "importlib.import_module" in called) and expr.args:
+                name = expr.args[0]
+                if isinstance(name, ast.Constant) and isinstance(name.value, str):
+                    # `import_module("a.b")` returns a.b, `__import__("a.b")` returns a.
+                    module = name.value.partition(".")[0] if builtin else name.value
+                    return {module} if module else called
             # A project function's return type is unknown; a class or external callee is kept.
             return {t for t in called if t not in self.scopes or self.scopes[t].kind == "class"}
         return set()
