@@ -96,6 +96,12 @@ Leakage argument: EPSS and KEV inputs are dated `as_of` or earlier; the source t
 Alternatives: choosing each commit by hand (invites cherry-picking); public-exploit databases as labels (would mean collecting exploit code, out of scope).
 Consequences: L1 is expected to be sparse, because KEV rarely lists libraries.
 
+### ADR-006 amendment: a second scenario, "lagged deployment"
+Date: 2026-12-22    Status: accepted. Written after the 30 repos were scanned and **before any label was computed or any metric run**. What was known when deciding: only the counts below.
+Context: At their own commit date these projects are well maintained: only 124 findings in 30 repos had an advisory published by `as_of`, and several repos had none. That is too few to compare rankings.
+Decision: keep the original scenario ("current", as pre-specified) and add "lagged": the last commit before 2023-03-01, ranked with everything known on 2024-02-29. This is a team that has not updated for a year, which is when a triage order is needed. Same candidate list, same selection rule, `as_of` = 2024-02-29 for every repo, commit dates in 2022-09-01..2023-02-28. `as_of` is no longer the commit date, but it is still later than the code and earlier than every label, so there is no look-ahead. **Headline scenario: lagged**, population "known at as_of", label chosen by the L1/L2 rule above. The current scenario is reported next to it.
+Consequences: the headline describes stale deployments, not freshly updated ones.
+
 ## ADR-007: Core modules written by Claude in this session
 Date: 2026-12-22    Status: accepted
 Context: CLAUDE.md section 3 reserves the core modules for Rafael unless they say otherwise in the current session.

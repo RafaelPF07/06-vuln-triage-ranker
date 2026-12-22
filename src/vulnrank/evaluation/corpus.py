@@ -16,10 +16,11 @@ class CorpusRepo:
     name: str
     url: str
     commit: str  # full 40-char SHA, never a branch name (branches move)
-    as_of: str  # YYYY-MM-DD: the commit date; EPSS and KEV are taken as of this date
+    as_of: str  # YYYY-MM-DD: EPSS and KEV are taken as of this date
     subdir: str = ""  # where the Python project lives inside the repo, if not the root
     deps_file: str = ""  # requirements file relative to subdir, if discovery would not find it
     notes: str = ""
+    commit_date: str = ""  # committer date, checked against git; empty means "same as as_of"
 
     @property
     def is_pinned(self) -> bool:
@@ -42,6 +43,7 @@ def load_corpus(path: Path) -> list[CorpusRepo]:
                 subdir=entry.get("subdir", ""),
                 deps_file=entry.get("deps_file", ""),
                 notes=entry.get("notes", ""),
+                commit_date=entry.get("commit_date", ""),
             )
         )
     names = [r.name for r in repos]

@@ -69,8 +69,9 @@ def checkout(repo: CorpusRepo, workdir: Path) -> Path:
     git(dest, "sparse-checkout", "set", "--no-cone", *SPARSE_PATTERNS)
     git(dest, "checkout", "-q", "--force", repo.commit)
     head, date = git(dest, "show", "-s", "--format=%H %cs", "HEAD").split()
-    if (head, date) != (repo.commit, repo.as_of):
-        raise ValueError(f"{repo.name}: corpus says {repo.commit} {repo.as_of}, git {head} {date}")
+    expected = repo.commit_date or repo.as_of
+    if (head, date) != (repo.commit, expected) or date > repo.as_of:
+        raise ValueError(f"{repo.name}: corpus says {repo.commit} {expected}, git {head} {date}")
     return dest / repo.subdir if repo.subdir else dest
 
 
