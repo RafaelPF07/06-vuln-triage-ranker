@@ -104,6 +104,8 @@ uv run vulnrank scan path\to\project --baseline   # CVSS-only ordering, for comp
 
 Supported inputs: `uv.lock`, `poetry.lock`, `requirements*.txt` (pip-compile `# via` comments give the dependency graph), `pyproject.toml` (for direct dependencies and entry points). Optional: `--pip-audit` to collect advisories with pip-audit.
 
+> **Do not use `--pip-audit` on a project you do not trust.** pip-audit installs the project's requirements into a temporary environment, and installing a package can run its setup code. The default scan (OSV) only reads files. The evaluation did not use this flag.
+
 ## GitHub Action
 
 See `docs/examples/vulnrank-workflow.yml`. The action writes SARIF, which `github/codeql-action/upload-sarif@v4` uploads to the Security tab.
