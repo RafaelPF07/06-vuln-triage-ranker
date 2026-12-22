@@ -92,6 +92,7 @@ def scan(
     ] = False,
 ) -> None:
     """Scan a project and print a ranked, explained fix list."""
+    from vulnrank.clients import OfflineError
     from vulnrank.output.json_out import render_json
     from vulnrank.output.markdown import render_markdown
     from vulnrank.output.sarif import render_sarif
@@ -101,19 +102,23 @@ def scan(
     if offline:
         os.environ["VULNRANK_OFFLINE"] = "1"
     settings = load_settings()
-    report = run_scan(
-        path,
-        settings,
-        ranking="cvss-baseline" if baseline else "vulnrank",
-        as_of=as_of,
-        use_pip_audit=pip_audit,
-        pip_audit_json=pip_audit_json,
-        use_nvd=nvd,
-        include_dev=include_dev,
-        symbol_db_path=symbols,
-        reachability=not no_reachability,
-        deps_file=requirements,
-    )
+    try:
+        report = run_scan(
+            path,
+            settings,
+            ranking="cvss-baseline" if baseline else "vulnrank",
+            as_of=as_of,
+            use_pip_audit=pip_audit,
+            pip_audit_json=pip_audit_json,
+            use_nvd=nvd,
+            include_dev=include_dev,
+            symbol_db_path=symbols,
+            reachability=not no_reachability,
+            deps_file=requirements,
+        )
+    except OfflineError as exc:
+        typer.echo(f"error: {exc}. Run once without --offline to fill the cache.", err=True)
+        raise typer.Exit(code=2) from exc
     if fmt is Format.table and output is None:
         render_table(report, top=top, console=console)
     else:

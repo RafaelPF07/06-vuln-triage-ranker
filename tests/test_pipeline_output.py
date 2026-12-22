@@ -156,7 +156,8 @@ def test_cli_scan_offline_cold_cache_fails(tmp_path: Path, monkeypatch: pytest.M
     monkeypatch.setenv("VULNRANK_CACHE_DIR", str(tmp_path / "empty"))
     monkeypatch.chdir(tmp_path)
     res = CliRunner().invoke(app, ["scan", str(SAMPLE_PROJECT), "--offline", "--no-reachability"])
-    assert res.exit_code != 0
+    assert res.exit_code == 2  # a clean message, not a traceback
+    assert "offline" in res.output
     monkeypatch.delenv("VULNRANK_OFFLINE", raising=False)
 
 

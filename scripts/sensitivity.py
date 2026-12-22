@@ -1,5 +1,8 @@
 """How much does the order move when each weight changes by +/-50%? (ADR-004)
 
+With a report from `vulnrank scan <project> -f json` as argument, it uses that project only and
+writes no file.
+
 Compares the changed order with the default one: mean Kendall tau, mean overlap of the top 10,
 and how many repos get a different first item. Uses the lagged scenario, findings known at as_of; does not use
 the labels, so it cannot be used to tune anything.
@@ -9,11 +12,12 @@ Writes eval/sensitivity.json. Usage: uv run python scripts/sensitivity.py
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import fields, replace
 from pathlib import Path
 from typing import Any
 
-from eval_data import load_items
+from eval_data import load_items, load_report
 
 from vulnrank.evaluation.metrics import kendall_tau
 from vulnrank.models import Finding
@@ -28,7 +32,7 @@ def order(findings: list[Finding], weights: Weights) -> list[str]:
 
 
 def main() -> None:
-    items, _ = load_items()
+    items = load_report(Path(sys.argv[1])) if len(sys.argv) > 1 else load_items()[0]
     repos: dict[str, list[Finding]] = {}
     for item in items:
         if item.known:
@@ -62,7 +66,9 @@ def main() -> None:
                     "repos": len(taus),
                 }
             )
-    Path("eval/sensitivity.json").write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
+    if len(sys.argv) == 1:
+        out = Path("eval/sensitivity.json")
+        out.write_text(json.dumps(rows, indent=1) + "\n", encoding="utf-8")
     print(f"{'weight':30} {'from':>6} {'to':>6} {'tau':>6} {'min':>6} {'top10':>6} new first")
     for r in rows:
         print(

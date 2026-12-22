@@ -97,6 +97,15 @@ def _finding(row: dict[str, Any], label: str | None) -> Finding:
     )
 
 
+def load_report(path: Path) -> list[Item]:
+    """The findings of one `vulnrank scan -f json` report, without labels."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [
+        Item("project", _finding(row, row.get("severity_label")), (), "", True)
+        for row in data["findings"]
+    ]
+
+
 def load_items(scenario: str = "lagged") -> tuple[list[Item], dict[str, str]]:
     """Every finding of every evaluated repo, labelled, and {repo: as_of}."""
     items: list[Item] = []

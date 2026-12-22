@@ -1,0 +1,246 @@
+{
+ "L2": {
+  "vulnrank": {
+   "all": [
+    2.8,
+    5
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    7.0,
+    1
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.75,
+    4
+   ]
+  },
+  "cvss": {
+   "all": [
+    8.0,
+    5
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    3.0,
+    1
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    9.25,
+    4
+   ]
+  },
+  "epss": {
+   "all": [
+    2.6,
+    5
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    6.0,
+    1
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.75,
+    4
+   ]
+  },
+  "vulnrank without reachability": {
+   "all": [
+    3.0,
+    5
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    8.0,
+    1
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.75,
+    4
+   ]
+  },
+  "vulnrank without depth": {
+   "all": [
+    2.8,
+    5
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    7.0,
+    1
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.75,
+    4
+   ]
+  },
+  "vulnrank without KEV tier": {
+   "all": [
+    2.8,
+    5
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    7.0,
+    1
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.75,
+    4
+   ]
+  }
+ },
+ "L3": {
+  "vulnrank": {
+   "all": [
+    1.5,
+    20
+   ],
+   "without GHSA-3pqx-4fqf-j49f": [
+    1.526,
+    19
+   ],
+   "without GHSA-45x7-px36-x8w8": [
+    1.45,
+    20
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    1.368,
+    19
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.2,
+    20
+   ],
+   "without GHSA-j7hp-h8jx-5ppr": [
+    2.429,
+    7
+   ]
+  },
+  "cvss": {
+   "all": [
+    6.6,
+    20
+   ],
+   "without GHSA-3pqx-4fqf-j49f": [
+    6.842,
+    19
+   ],
+   "without GHSA-45x7-px36-x8w8": [
+    4.25,
+    20
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    5.632,
+    19
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    6.6,
+    20
+   ],
+   "without GHSA-j7hp-h8jx-5ppr": [
+    13.286,
+    7
+   ]
+  },
+  "epss": {
+   "all": [
+    1.45,
+    20
+   ],
+   "without GHSA-3pqx-4fqf-j49f": [
+    1.474,
+    19
+   ],
+   "without GHSA-45x7-px36-x8w8": [
+    1.45,
+    20
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    1.316,
+    19
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.2,
+    20
+   ],
+   "without GHSA-j7hp-h8jx-5ppr": [
+    2.143,
+    7
+   ]
+  },
+  "vulnrank without reachability": {
+   "all": [
+    1.55,
+    20
+   ],
+   "without GHSA-3pqx-4fqf-j49f": [
+    1.579,
+    19
+   ],
+   "without GHSA-45x7-px36-x8w8": [
+    1.5,
+    20
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    1.421,
+    19
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.2,
+    20
+   ],
+   "without GHSA-j7hp-h8jx-5ppr": [
+    2.571,
+    7
+   ]
+  },
+  "vulnrank without depth": {
+   "all": [
+    1.5,
+    20
+   ],
+   "without GHSA-3pqx-4fqf-j49f": [
+    1.526,
+    19
+   ],
+   "without GHSA-45x7-px36-x8w8": [
+    1.45,
+    20
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    1.368,
+    19
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.2,
+    20
+   ],
+   "without GHSA-j7hp-h8jx-5ppr": [
+    2.429,
+    7
+   ]
+  },
+  "vulnrank without KEV tier": {
+   "all": [
+    1.5,
+    20
+   ],
+   "without GHSA-3pqx-4fqf-j49f": [
+    1.526,
+    19
+   ],
+   "without GHSA-45x7-px36-x8w8": [
+    1.45,
+    20
+   ],
+   "without GHSA-5h86-8mv2-jq9f": [
+    1.368,
+    19
+   ],
+   "without GHSA-h2rr-m97p-6jq9": [
+    1.2,
+    20
+   ],
+   "without GHSA-j7hp-h8jx-5ppr": [
+    2.429,
+    7
+   ]
+  }
+ }
+}
