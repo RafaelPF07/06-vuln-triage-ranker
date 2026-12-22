@@ -1,0 +1,269 @@
+{
+ "events": 28,
+ "cves": 3,
+ "excluded_advisory_published_too_late": {
+  "events": 0,
+  "cves": []
+ },
+ "share_of_list": {
+  "vulnrank": {
+   "mean": 0.0814,
+   "vulnrank minus this": 0.0
+  },
+  "cvss": {
+   "mean": 0.2832,
+   "vulnrank minus this": -0.2018
+  },
+  "epss": {
+   "mean": 0.218,
+   "vulnrank minus this": -0.1366
+  },
+  "vulnrank without reachability": {
+   "mean": 0.0801,
+   "vulnrank minus this": 0.0013
+  },
+  "random": {
+   "mean": 0.5232,
+   "vulnrank minus this": -0.4418
+  }
+ },
+ "place": {
+  "vulnrank": {
+   "mean": 2.7778,
+   "vulnrank minus this": 0.0
+  },
+  "cvss": {
+   "mean": 24.7778,
+   "vulnrank minus this": -22.0
+  },
+  "epss": {
+   "mean": 4.3403,
+   "vulnrank minus this": -1.5625
+  },
+  "vulnrank without reachability": {
+   "mean": 3.7014,
+   "vulnrank minus this": -0.9236
+  },
+  "random": {
+   "mean": 49.1701,
+   "vulnrank minus this": -46.3924
+  }
+ },
+ "per_cve": {
+  "CVE-2023-4863": {
+   "kev_added": "2023-09-13",
+   "snapshots": 16,
+   "median_findings": 10.5,
+   "epss_the_day_before": null,
+   "mean_place": {
+    "vulnrank": 2.0,
+    "cvss": 2.0,
+    "epss": 5.19,
+    "vulnrank without reachability": 1.44,
+    "random": 6.09
+   }
+  },
+  "CVE-2026-111497": {
+   "kev_added": "2026-10-27",
+   "snapshots": 6,
+   "median_findings": 186.0,
+   "epss_the_day_before": 0.36027,
+   "mean_place": {
+    "vulnrank": 1.5,
+    "cvss": 4.5,
+    "epss": 1.67,
+    "vulnrank without reachability": 1.67,
+    "random": 85.08
+   }
+  },
+  "CVE-2026-48710": {
+   "kev_added": "2026-09-02",
+   "snapshots": 6,
+   "median_findings": 68.0,
+   "epss_the_day_before": 0.02099,
+   "mean_place": {
+    "vulnrank": 4.83,
+    "cvss": 67.83,
+    "epss": 6.17,
+    "vulnrank without reachability": 8.0,
+    "random": 56.33
+   }
+  }
+ },
+ "variants": {
+  "no fallback": {
+   "share_of_list": {
+    "vulnrank": {
+     "mean": 0.1504,
+     "vulnrank minus this": 0.0
+    },
+    "cvss": {
+     "mean": 0.2832,
+     "vulnrank minus this": -0.1328
+    },
+    "epss": {
+     "mean": 0.1243,
+     "vulnrank minus this": 0.0261
+    },
+    "vulnrank without reachability": {
+     "mean": 0.1076,
+     "vulnrank minus this": 0.0428
+    },
+    "random": {
+     "mean": 0.5232,
+     "vulnrank minus this": -0.3728
+    }
+   },
+   "place": {
+    "vulnrank": {
+     "mean": 3.2778,
+     "vulnrank minus this": 0.0
+    },
+    "cvss": {
+     "mean": 24.7778,
+     "vulnrank minus this": -21.5
+    },
+    "epss": {
+     "mean": 3.6319,
+     "vulnrank minus this": -0.3542
+    },
+    "vulnrank without reachability": {
+     "mean": 3.8889,
+     "vulnrank minus this": -0.6111
+    },
+    "random": {
+     "mean": 49.1701,
+     "vulnrank minus this": -45.8924
+    }
+   },
+   "per_cve": {
+    "CVE-2023-4863": {
+     "kev_added": "2023-09-13",
+     "snapshots": 16,
+     "median_findings": 10.5,
+     "epss_the_day_before": null,
+     "mean_place": {
+      "vulnrank": 3.5,
+      "cvss": 2.0,
+      "epss": 3.06,
+      "vulnrank without reachability": 2.0,
+      "random": 6.09
+     }
+    },
+    "CVE-2026-111497": {
+     "kev_added": "2026-10-27",
+     "snapshots": 6,
+     "median_findings": 186.0,
+     "epss_the_day_before": 0.36027,
+     "mean_place": {
+      "vulnrank": 1.5,
+      "cvss": 4.5,
+      "epss": 1.67,
+      "vulnrank without reachability": 1.67,
+      "random": 85.08
+     }
+    },
+    "CVE-2026-48710": {
+     "kev_added": "2026-09-02",
+     "snapshots": 6,
+     "median_findings": 68.0,
+     "epss_the_day_before": 0.02099,
+     "mean_place": {
+      "vulnrank": 4.83,
+      "cvss": 67.83,
+      "epss": 6.17,
+      "vulnrank without reachability": 8.0,
+      "random": 56.33
+     }
+    }
+   }
+  },
+  "filled per CVE": {
+   "share_of_list": {
+    "vulnrank": {
+     "mean": 0.0586,
+     "vulnrank minus this": 0.0
+    },
+    "cvss": {
+     "mean": 0.2832,
+     "vulnrank minus this": -0.2246
+    },
+    "epss": {
+     "mean": 0.3134,
+     "vulnrank minus this": -0.2548
+    },
+    "vulnrank without reachability": {
+     "mean": 0.0711,
+     "vulnrank minus this": -0.0125
+    },
+    "random": {
+     "mean": 0.5232,
+     "vulnrank minus this": -0.4646
+    }
+   },
+   "place": {
+    "vulnrank": {
+     "mean": 2.4444,
+     "vulnrank minus this": 0.0
+    },
+    "cvss": {
+     "mean": 24.7778,
+     "vulnrank minus this": -22.3333
+    },
+    "epss": {
+     "mean": 5.7569,
+     "vulnrank minus this": -3.3125
+    },
+    "vulnrank without reachability": {
+     "mean": 3.5556,
+     "vulnrank minus this": -1.1111
+    },
+    "random": {
+     "mean": 49.1701,
+     "vulnrank minus this": -46.7257
+    }
+   },
+   "per_cve": {
+    "CVE-2023-4863": {
+     "kev_added": "2023-09-13",
+     "snapshots": 16,
+     "median_findings": 10.5,
+     "epss_the_day_before": null,
+     "mean_place": {
+      "vulnrank": 1.0,
+      "cvss": 2.0,
+      "epss": 9.44,
+      "vulnrank without reachability": 1.0,
+      "random": 6.09
+     }
+    },
+    "CVE-2026-111497": {
+     "kev_added": "2026-10-27",
+     "snapshots": 6,
+     "median_findings": 186.0,
+     "epss_the_day_before": 0.36027,
+     "mean_place": {
+      "vulnrank": 1.5,
+      "cvss": 4.5,
+      "epss": 1.67,
+      "vulnrank without reachability": 1.67,
+      "random": 85.08
+     }
+    },
+    "CVE-2026-48710": {
+     "kev_added": "2026-09-02",
+     "snapshots": 6,
+     "median_findings": 68.0,
+     "epss_the_day_before": 0.02099,
+     "mean_place": {
+      "vulnrank": 4.83,
+      "cvss": 67.83,
+      "epss": 6.17,
+      "vulnrank without reachability": 8.0,
+      "random": 56.33
+     }
+    }
+   }
+  }
+ }
+}

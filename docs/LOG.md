@@ -50,3 +50,11 @@ Sensitivity on the sample project (63 findings, live data of 2026-12-22). `uv ru
 
 Open questions: is 0.01 the right default for a missing EPSS score? How could reachability be tested with labels that are about reachability?
 Next: Rafael works through `docs/STUDY_NOTES.md`, reviews labels, symbols and ADRs, then `docs/SHIP_CHECKLIST.md`.
+
+## 2026-12-22 (Claude review session, no hours logged)
+Milestone: 5 to 7, review
+Done:
+- [core, **Claude**, not Rafael; ADR-007] Fixes in `imports.py` and `callgraph.py`, one explanation text in `scoring.py`. Weights unchanged.
+- [plumbing, Claude] `files.py`, `explain.py`, safe output, dates, SARIF paths, entry points; all repositories rescanned; second study (ADR-010, rule in 085889e before any outcome); ADR-011.
+Result: headline unchanged (2.8 / 8.0 / 2.6). Second study, 3 CVEs: place 2.8 (vulnrank), 24.8 (CVSS), 4.3 (EPSS).
+Next: Rafael reviews ADR-010 and ADR-011, then `docs/SHIP_CHECKLIST.md`.

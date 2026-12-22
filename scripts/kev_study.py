@@ -9,6 +9,10 @@ snapshot's commit date that matches one of its findings:
   list         findings whose advisory was published by then, with that day's EPSS and KEV
   outcome      place of the finding, and place / length of the list
 
+The committed run used an earlier day only where a repo got no score at all. It then turned out that
+EPSS published an incomplete file on 2023-09-12, the ranking day of one CVE. "variants" shows the
+same study without any fallback, and with each missing score taken from the day before.
+
 Results are averaged within a CVE first, then over CVEs, because one CVE hits many repos.
 Needs data/processed/eval*, data/raw/kev and the EPSS API (or cached answers).
 Writes eval/kev_study.json. Usage: uv run python scripts/kev_study.py
@@ -28,6 +32,7 @@ from eval_data import EPSS_DIR, KEV_DIR, SCENARIOS, Item, load_items
 from exploratory import NO_REACH, with_weights
 
 from vulnrank.baseline import rank_by_cvss, rank_by_epss
+from vulnrank.clients.epss import EpssClient
 from vulnrank.clients.kev import parse_feed
 from vulnrank.config import load_settings
 from vulnrank.models import EpssScore, Finding, KevEntry, ScoredFinding
@@ -94,7 +99,15 @@ def summarise(events: list[dict[str, Any]], measure: str) -> dict[str, Any]:
     return out
 
 
-def main() -> None:
+def lookup(client: EpssClient, cves: set[str], day: str, gaps: str) -> dict[str, EpssScore]:
+    """That day's scores. gaps: "as committed", "no fallback" or "filled per CVE"."""
+    scores = client.get_scores(cves, date=day)
+    if gaps == "filled per CVE" or (gaps == "as committed" and not scores):
+        return client.get_scores(cves, date=day_before(day)) | scores
+    return scores
+
+
+def study(gaps: str) -> dict[str, Any]:
     (kev_file,) = KEV_DIR.glob("kev_*.json")
     kev = parse_feed(json.loads(kev_file.read_text(encoding="utf-8")))
     epss = default_clients(replace(load_settings(), epss_csv_dir=EPSS_DIR)).epss
@@ -115,9 +128,7 @@ def main() -> None:
                     too_late.append(base)
                     continue
                 wanted = {c for i in own for c in i.cves}
-                scores = epss.get_scores(wanted, date=day)
-                if not scores:  # EPSS published nothing that day
-                    scores = epss.get_scores(wanted, date=day_before(day))
+                scores = lookup(epss, wanted, day, gaps)
                 pairs = as_of(own, day, kev, scores)
                 n = len(pairs)
                 places: dict[str, float] = {r: place(pairs, cve, r) for r in RANKERS}
@@ -162,6 +173,15 @@ def main() -> None:
             }
             for c in cves
         }
+    return result
+
+
+def main() -> None:
+    result = study("as committed")
+    result["variants"] = {
+        gaps: {k: study(gaps)[k] for k in ("share_of_list", "place", "per_cve")}
+        for gaps in ("no fallback", "filled per CVE")
+    }
     out = Path("eval/kev_study.json")
     out.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=1))

@@ -1,7 +1,7 @@
-"""README figure: docs/images/results.png. Reads eval/results.json and eval/sensitivity.json.
+"""README figure: docs/images/results.png. Reads eval/results.json and eval/kev_study.json.
 
 Left: findings to read per repo until every later-risky one is found (label L2, lagged scenario).
-Right: how much the order changes when one weight changes by +/-50%.
+Right: place of each later-exploited CVE in the list the day before CISA listed it (post-hoc).
 Usage: uv run --group eval python scripts/plot_results.py
 """
 
@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 
 BLUE, INK, MUTED, GRID = "#257de0", "#191919", "#666666", "#e3e3e3"
 NAMES = {"vulnrank": "vulnrank", "epss": "EPSS only", "cvss": "CVSS only", "random": "random order"}
+MARKERS = {"vulnrank": "o", "epss": "D", "cvss": "s", "random": "x"}
 
 
 def style(ax: plt.Axes, title: str, xlabel: str) -> None:
@@ -55,23 +56,32 @@ def main() -> None:
         f"mean of {repos} repos, {cves} distinct CVEs, 95% bootstrap interval",
     )
 
-    rows = json.loads(Path("eval/sensitivity.json").read_text(encoding="utf-8"))
-    worst: dict[str, float] = {}
-    for r in rows:
-        worst[r["weight"]] = min(worst.get(r["weight"], 1.0), r["mean_tau"])
-    names = sorted(worst, key=lambda n: -worst[n])
-    values = [worst[n] for n in names]
-    right.barh(names, values, height=0.6, color=BLUE)
-    for y, v in enumerate(values):
-        right.annotate(
-            f"{v:.2f}", (v, y), (4, 0), textcoords="offset points",
-            va="center", fontsize=8.5, color=INK,
-        )  # fmt: skip
-    right.set_xlim(0, 1.1)
+    study = json.loads(Path("eval/kev_study.json").read_text(encoding="utf-8"))
+    cves = sorted(study["per_cve"], key=lambda c: study["per_cve"][c]["kev_added"], reverse=True)
+    for y, cve in enumerate(cves):
+        places = study["per_cve"][cve]["mean_place"]
+        right.plot([places["vulnrank"], places["random"]], [y, y], color=GRID, linewidth=2)
+        for name in ("random", "cvss", "epss", "vulnrank"):
+            right.plot(
+                places[name], y, MARKERS[name], markersize=9, markeredgecolor=INK,
+                markerfacecolor=BLUE if name == "vulnrank" else "white",
+                label=NAMES[name] if y == 0 else None,
+            )  # fmt: skip
+    right.set_yticks(
+        range(len(cves)), [f"{c}\n{study['per_cve'][c]['snapshots']} snapshots" for c in cves]
+    )
+    right.set_ylim(-0.6, len(cves) - 0.4)
+    right.set_xscale("log")
+    right.set_xlim(0.9, 150)
+    right.set_xticks([1, 2, 5, 10, 20, 50, 100], ["1", "2", "5", "10", "20", "50", "100"])
+    right.minorticks_off()
+    right.legend(
+        loc="upper center", bbox_to_anchor=(0.45, -0.16), ncols=4, frameon=False, fontsize=9
+    )
     style(
         right,
-        "Rank agreement after changing one weight by 50%",
-        "Kendall tau with the default order, worse of +/-50%",
+        "Place in the list the day before CISA listed the flaw (post-hoc)",
+        "mean place, log scale, 1 = fix first",
     )
     fig.tight_layout(w_pad=3)
     out = Path("docs/images/results.png")

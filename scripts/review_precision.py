@@ -1,7 +1,8 @@
 """Summarise eval/reachability_review.csv with 95% Wilson intervals.
 
 Labels: Claude, from reading the code at the pinned commits. Awaiting Rafael's check.
-Repos are not named; row n is line n printed by scripts/sample_unreachable.py.
+Repos are not named; row n is line n printed by scripts/sample_unreachable.py
+when the sample was drawn; later fixes changed one of the 30 draws (ADR-011).
   claim_holds            the literal verdict: the project's own code does not import the package
                          (not_imported) or does not use the vulnerable symbol (no_path)
   vulnerable_code_runs   the practical question: does it run anyway, through a framework, a

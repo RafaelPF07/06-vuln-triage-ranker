@@ -31,7 +31,7 @@ Vector `AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H` (network, easy, no login, a user mu
 3. Exploitability = 8.22 x 0.85 (AV:N) x 0.77 (AC:L) x 0.85 (PR:N) x 0.62 (UI:R) = 2.835
 4. Sum = 8.708. CVSS rounds **up** to one decimal: **8.8**
 
-Now without looking: `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H` (a remote crash). Solution: ISS = 0.56, Impact = 3.595, Exploitability = 3.887, sum 7.482, score **7.5**. So every easy remote crash is "high". 335 of our 653 findings score 7.0 or more, which is why CVSS alone does not sort much.
+Now without looking: `AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H` (a remote crash). Solution: ISS = 0.56, Impact = 3.595, Exploitability = 3.887, sum 7.482, score **7.5**. So every easy remote crash is "high". 336 of our 654 findings score 7.0 or more, which is why CVSS alone does not sort much.
 
 ## 3. Reachability
 
@@ -154,9 +154,10 @@ Example for all of these: order `a b c d e`, relevant `{b, e}`.
 3. **The formula?** Section 4. Changing any weight by 50% keeps a mean Kendall tau of at least 0.84.
 4. **How does reachability work?** Imports per scope, function-level graph, BFS from entry points, path and caveats.
 5. **What can it not see?** Computed imports and `getattr`, plugins, templates, framework calls, native code, unknown objects.
-6. **Where do the vulnerable functions come from?** A list of 19 curated entries, because OSV rarely has them (0 of 221 sampled). It covered 308 of 653 findings. Claude drafted most entries; say whether you have checked them.
+6. **Where do the vulnerable functions come from?** A list of 19 curated entries, because OSV rarely has them (0 of 221 sampled). It covered 308 of 654 findings. Claude drafted most entries; say whether you have checked them.
 7. **How did you evaluate, and does it work?** 29 repos at early-2023 commits, ranked as of 2024-02-29. Better than CVSS, **not better than EPSS alone** (2.8 against 2.6). Say this before they find it.
-8. **How wrong is "not reachable"?** In 30 checked cases the statement about the code was always right. But for "not imported", the vulnerable code still ran through another component in 6 of 15 and was unclear in 7. For "no path to the function" it was right in 15 of 15 (interval 80% to 100%).
+   **And with a label that does not come from EPSS?** The second study (post-hoc, `scripts/kev_study.py`): the day before CISA listed a flaw as exploited, it was on average at place 2.8 with vulnrank, 24.8 with CVSS and 4.3 with EPSS. Only 3 CVEs, so no interval. The lead over EPSS turns around on the primary measure if one incomplete EPSS file is used as it is.
+8. **How wrong is "not reachable"?** In 30 checked cases the statement about the code was always right. But for "not imported", the vulnerable code still ran through another component in 6 of 15 and was unclear in 7. For "no path to the function" it was right in 15 of 15 (interval 80% to 100%). A later review still found 4 wrong ones among 235, all from a wrong import name. A sample of 15 easily misses an error rate of 2%.
 9. **Direct or transitive?** Shortest path in the lockfile graph. "Not imported" is expected for transitive packages, hence 0.5.
 10. **Why OSV?** Exact-version batch queries, GitHub and PyPA data together, nothing gets installed.
 11. **Why merge aliases?** One flaw has up to three IDs and would take several places. Union-find groups them.

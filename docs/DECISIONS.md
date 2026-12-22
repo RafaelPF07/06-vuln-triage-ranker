@@ -142,3 +142,34 @@ Decision:
 - **Averages**: within a CVE first, then over CVEs, so that one CVE in many repositories counts once. Bootstrap over CVEs if there are at least 5, otherwise no interval.
 - **Compared**: vulnrank, CVSS only, EPSS only, random order, and vulnrank with every reachability factor set to 1. Weights unchanged.
 Limits known in advance: few CVEs; a snapshot can be years old on the day of the event; exploitation is often public before the KEV entry, so EPSS may already have reacted; advisory records are today's.
+
+### ADR-010 result
+Date: 2026-12-22. `eval/kev_study.json`: 28 events, 3 CVEs (libwebp CVE-2023-4863 in 16 snapshots, CVE-2026-48710 in 6, CVE-2026-111497 in 6). No event was left out. Fewer than 5 CVEs, so no interval.
+
+| Mean over CVEs | vulnrank | CVSS | EPSS | vulnrank without reachability | Random |
+|---|---|---|---|---|---|
+| Share of the list, primary | 0.081 | 0.283 | 0.218 | 0.080 | 0.523 |
+| Place | 2.8 | 24.8 | 4.3 | 3.7 | 49.2 |
+
+**A gap in the data, found after the run.** EPSS has 197,252 scores for 2023-09-12, against 211,787 the day before and 212,049 the day after; the CVE-2023 entries looked up are among the missing. The rule only foresaw a day with no scores. The committed script used the previous day for a repo that got no score at all, and nothing for a repo that got some. The table above is that run, unchanged. Two variants were added afterwards. Share of the list, vulnrank / EPSS: 0.150 / 0.124 with no fallback, 0.059 / 0.313 with every missing score taken from the previous day. CVSS stays at 0.283.
+Reading: ahead of CVSS on average in all three versions, but on libwebp only when the holes are filled. No conclusion against EPSS. Reachability changes the share by less than 0.002 in the committed run, makes it worse with no fallback (0.150 against 0.108) and better with full filling (0.059 against 0.071), so no effect is shown.
+
+## ADR-011: What the December 2026 review changed
+Date: 2026-12-22    Status: accepted (Claude; Rafael to review)
+Reproduced by failing tests first (`tests/test_untrusted_input.py`, end of `tests/test_callgraph.py`).
+- **False "no path" or "not imported".** Not followed before: `import_module("yaml").load`, names bound with `global`, sibling imports in a folder without `__init__.py`, scripts in `setup.py` and `setup.cfg`, plugin entry points, unusual main guards, packages called `build` or `env`. The import name of about 25 distributions was guessed wrongly.
+- **Untrusted input.** An include line in a requirements file could read files outside the project and quote their lines in the report. Deeply nested code, UTF-16 files and broken TOML crashed the scan. Advisory and lockfile text could put links, HTML and terminal codes into reports.
+- **Misleading output.** "No known vulnerabilities found" when nothing had been checked. Fix advice that listed versions at or below the installed one (59 of the 639 findings with a fix in the main study). SARIF paths and lines that pointed at the wrong file or at another package's entry. `--as-of 2023-9-01` let later KEV entries through. Development files were recognised by substring, so `requirements-latest.txt` was skipped without a word. Only the first of two pins of a package was checked.
+- **Effect on the evaluation**, all repositories rescanned with unchanged weights:
+
+| | Before | After |
+|---|---|---|
+| Findings to read: vulnrank / CVSS / EPSS | 2.8 / 8.0 / 2.6 | 2.8 / 8.0 / 2.6 |
+| Merged list | 152 / 191 / 92 | 152 / 191 / 92 |
+| Findings, main study | 653 | 654 (a second pin in one repo) |
+| Not imported | 235 | 231 (4 corrected) |
+| Reachable | 75 | 75 |
+| Findings with later advisories included | 4,104 | 4,112 |
+| Known findings, current scenario | 122 | 123 |
+
+The call-graph fixes changed no verdict in the corpus; every changed verdict came from the import names. The 30 reviewed verdicts are unchanged. `scripts/sample_unreachable.py` now draws a slightly different sample (29 of 30 the same), so the row numbers in `eval/reachability_review.csv` refer to the sample drawn before this review.

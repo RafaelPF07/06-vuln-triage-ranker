@@ -6,7 +6,7 @@ Replace `<you>` with the GitHub user name.
 ## Before publishing
 
 - [ ] Read `docs/STUDY_NOTES.md` and do at least the first four exercises. The core code was written by Claude (ADR-007); do not present it as hand-written.
-- [ ] Review ADR-004, ADR-005 and ADR-006. Change what you disagree with; a changed weight means a second, separately labelled result.
+- [ ] Review ADR-004, ADR-005, ADR-006, ADR-010 and ADR-011. Change what you disagree with; a changed weight means a second, separately labelled result.
 - [ ] Check the entries in `src/vulnrank/data/symbols.toml` against their evidence links, then change `confidence`.
 - [ ] Check the 30 reachability labels in `eval/reachability_review.csv` (labelled by Claude) and correct the README figure if you disagree.
 - [ ] Decide whether `CLAUDE.md`, `docs/LEARNING.md` and `docs/LOG.md` should be public. They contain planning notes and career goals.
@@ -19,7 +19,7 @@ Replace `<you>` with the GitHub user name.
 
 ```powershell
 git switch main
-git merge --ff-only claude-completion
+git merge --ff-only review-improvements
 git remote add origin https://github.com/<you>/vulnrank.git
 git push -u origin main
 ```
