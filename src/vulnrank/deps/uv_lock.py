@@ -26,11 +26,11 @@ points inside the project is treated as a root.
 
 from __future__ import annotations
 
-import tomllib
 from pathlib import Path
 from typing import Any
 
 from vulnrank.deps.graph import annotate, bfs_depths
+from vulnrank.files import load_toml
 from vulnrank.models import Dependency, normalise_name
 
 
@@ -39,7 +39,7 @@ def _dep_names(entries: list[dict[str, Any]] | None) -> list[str]:
 
 
 def parse_uv_lock(path: Path, include_dev: bool = False) -> list[Dependency]:
-    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    data = load_toml(path)
     packages: list[dict[str, Any]] = data.get("package", []) or []
 
     roots: list[str] = []

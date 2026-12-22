@@ -18,19 +18,19 @@ pyproject.toml is missing.
 
 from __future__ import annotations
 
-import tomllib
 from pathlib import Path
 from typing import Any
 
 from vulnrank.deps.graph import annotate, bfs_depths
 from vulnrank.deps.pyproject import parse_pyproject
+from vulnrank.files import load_toml
 from vulnrank.models import Dependency, normalise_name
 
 
 def parse_poetry_lock(
     path: Path, pyproject: Path | None = None, include_dev: bool = False
 ) -> list[Dependency]:
-    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    data = load_toml(path)
     packages: list[dict[str, Any]] = data.get("package", []) or []
 
     edges: dict[str, list[str]] = {}

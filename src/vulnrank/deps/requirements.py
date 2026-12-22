@@ -16,6 +16,7 @@ from pathlib import Path
 
 from packaging.requirements import InvalidRequirement, Requirement
 
+from vulnrank.files import is_inside, read_text
 from vulnrank.models import Dependency, DepKind, normalise_name
 
 _VIA_INLINE = re.compile(r"#\s*via\s+(?P<rest>.+)$")
@@ -73,8 +74,13 @@ def _logical_lines(text: str) -> list[tuple[str, list[str]]]:
     return out
 
 
-def parse_requirements(path: Path, _seen: set[Path] | None = None) -> RequirementsResult:
+def parse_requirements(
+    path: Path, root: Path | None = None, _seen: set[Path] | None = None
+) -> RequirementsResult:
+    """Pinned requirements of a file and the files it includes. Only files below `root` (by
+    default the file's own folder) are read; see vulnrank.files."""
     path = Path(path)
+    root = Path(root) if root is not None else path.parent
     seen = _seen if _seen is not None else set()
     resolved = path.resolve()
     result = RequirementsResult()
@@ -82,10 +88,19 @@ def parse_requirements(path: Path, _seen: set[Path] | None = None) -> Requiremen
         return result
     seen.add(resolved)
 
-    for line, via in _logical_lines(path.read_text(encoding="utf-8")):
+    source_file = resolved.relative_to(root.resolve()).as_posix()
+    for line, via in _logical_lines(read_text(path)):
         inc = _INCLUDE.match(line)
         if inc:
-            sub = parse_requirements(path.parent / inc.group("target").strip(), seen)
+            name = inc.group("target").strip()
+            target = path.parent / name
+            if "://" in name or not is_inside(target, root):
+                result.warnings.append(f"{path.name}: {name} not read: outside the project")
+                continue
+            if not target.is_file():
+                result.warnings.append(f"{path.name}: {name} not read: no such file")
+                continue
+            sub = parse_requirements(target, root, seen)
             result.dependencies.extend(sub.dependencies)
             result.unpinned.extend(sub.unpinned)
             result.warnings.extend(sub.warnings)
@@ -124,7 +139,7 @@ def parse_requirements(path: Path, _seen: set[Path] | None = None) -> Requiremen
                 via=tuple(v for v in " ".join(via).replace(",", " ").split() if v not in ("-r",))
                 if kind is DepKind.TRANSITIVE
                 else (),
-                source_file=str(path.name),
+                source_file=source_file,
             )
         )
     if result.unpinned:

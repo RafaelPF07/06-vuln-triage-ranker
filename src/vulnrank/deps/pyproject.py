@@ -3,19 +3,18 @@
 pyproject.toml declares *ranges*, not installed versions, so on its own it cannot be audited.
 We use it for two things:
   1. Which packages are direct dependencies (to label requirements.txt / poetry.lock entries).
-  2. Entry points ([project.scripts], [project.gui-scripts], [tool.poetry.scripts]) which the
-     reachability analysis uses as call-graph roots.
+  2. Entry points (scripts, gui-scripts, plugin entry points, and Poetry's versions of them),
+     which the reachability analysis uses as call-graph roots.
 """
 
 from __future__ import annotations
 
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from packaging.requirements import InvalidRequirement, Requirement
 
+from vulnrank.files import load_toml
 from vulnrank.models import normalise_name
 
 
@@ -24,7 +23,7 @@ class PyprojectInfo:
     name: str | None = None
     direct: set[str] = field(default_factory=set)  # runtime deps (incl. optional extras)
     dev: set[str] = field(default_factory=set)  # dependency-groups / poetry dev groups
-    entry_points: dict[str, str] = field(default_factory=dict)  # script name -> "module:func"
+    entry_points: dict[str, str] = field(default_factory=dict)  # name -> "module:func"
 
 
 def _req_name(spec: str) -> str | None:
@@ -35,7 +34,7 @@ def _req_name(spec: str) -> str | None:
 
 
 def parse_pyproject(path: Path) -> PyprojectInfo:
-    data: dict[str, Any] = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    data = load_toml(path)
     info = PyprojectInfo()
     project = data.get("project", {}) or {}
     info.name = project.get("name")
@@ -52,6 +51,8 @@ def parse_pyproject(path: Path) -> PyprojectInfo:
             if isinstance(spec, str) and (n := _req_name(spec)):
                 info.dev.add(n)
 
+    # Plugin entry points are called by other programs: from here, nothing calls them.
+    plugins: dict[str, dict[str, str]] = dict(project.get("entry-points", {}) or {})
     poetry = (data.get("tool", {}) or {}).get("poetry", {}) or {}
     if poetry:
         info.name = info.name or poetry.get("name")
@@ -63,6 +64,7 @@ def parse_pyproject(path: Path) -> PyprojectInfo:
         for group in (poetry.get("group", {}) or {}).values():
             for name in group.get("dependencies", {}) or {}:
                 info.dev.add(normalise_name(name))
+        plugins.update(poetry.get("plugins", {}) or {})
         info.entry_points.update(
             {
                 k: v if isinstance(v, str) else v.get("reference", "")
@@ -72,4 +74,6 @@ def parse_pyproject(path: Path) -> PyprojectInfo:
 
     for table in ("scripts", "gui-scripts"):
         info.entry_points.update(project.get(table, {}) or {})
+    for group_name, table_ in plugins.items():
+        info.entry_points.update({f"{group_name}:{k}": v for k, v in table_.items()})
     return info
