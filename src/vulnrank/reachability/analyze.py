@@ -126,7 +126,8 @@ def analyze_advisory(
 
     names = [s.qualname for s in symbols]
     # Symbol order first, so paths to the symbols listed first are preferred in the report.
-    hits = [n for s in names for n in sorted(graph.nodes) if _matches(n, s) and n not in imports]
+    near = sorted(n for n in graph.nodes if n not in imports and any(_matches(n, s) for s in names))
+    hits = [n for s in names for n in near if _matches(n, s)]
     hits = list(dict.fromkeys(hits))
     paths = find_paths(graph, entry_points, set(hits), max_paths=len(hits))
     used = [

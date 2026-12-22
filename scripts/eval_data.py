@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-from vulnrank.clients.epss import read_csv_scores
+from vulnrank.clients.epss import csv_path, read_csv_scores
 from vulnrank.clients.kev import parse_feed
 from vulnrank.models import (
     Advisory,
@@ -32,6 +32,9 @@ EPSS_DIR = Path("data/raw/epss")
 KEV_DIR = Path("data/raw/kev")
 THRESHOLD = 0.1  # ADR-006, labels L2 and L3
 FOLLOW_UP_DAYS = 365
+# First of each month, all under EPSS model v3. EPSS published no file on 2024-12-01 (neither the
+# archive nor the API has one), so the next day is used.
+FOLLOW_UP = [f"2024-{m:02}-01" for m in range(3, 12)] + ["2024-12-02", "2025-01-01", "2025-02-01"]
 LABELS = ("L1", "L2", "L3")
 
 
@@ -109,10 +112,7 @@ def load_items() -> tuple[list[Item], dict[str, str]]:
 
 def _label(items: list[Item], as_of: dict[str, str]) -> None:
     wanted = {c for i in items for c in i.cves}
-    snapshots = {
-        p.name[len("epss_scores-") :][:10]: read_csv_scores(p, wanted)
-        for p in sorted(EPSS_DIR.glob("epss_scores-*-01.csv.gz"))
-    }
+    snapshots = {day: read_csv_scores(csv_path(EPSS_DIR, day), wanted) for day in FOLLOW_UP}
     (kev_file,) = KEV_DIR.glob("kev_*.json")
     kev = parse_feed(json.loads(kev_file.read_text(encoding="utf-8")))
     for item in items:

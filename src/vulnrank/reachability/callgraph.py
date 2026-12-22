@@ -88,8 +88,8 @@ class _Scope:
     imports: dict[str, set[str]] = field(default_factory=dict)
     defs: set[str] = field(default_factory=set)
     params: set[str] = field(default_factory=set)  # parameters of unknown type
-    # name -> [(expression, scope to evaluate it in, True if the name is an instance of it)]
-    assigns: dict[str, list[tuple[ast.expr, _Scope, bool]]] = field(default_factory=dict)
+    # name -> [(expression it was given, scope to evaluate that in)]; an annotation counts too
+    assigns: dict[str, list[tuple[ast.expr, _Scope]]] = field(default_factory=dict)
     bases: list[ast.expr] = field(default_factory=list)  # classes only
     self_name: str | None = None  # methods only: usually "self" or "cls"
 
@@ -130,7 +130,7 @@ class _Collector(ast.NodeVisitor):
             if arg is None:
                 continue
             if isinstance(arg.annotation, ast.Name | ast.Attribute):
-                scope.assigns.setdefault(arg.arg, []).append((arg.annotation, self.scope, True))
+                scope.assigns.setdefault(arg.arg, []).append((arg.annotation, self.scope))
             else:
                 scope.params.add(arg.arg)
         self._visit_body(node, scope)
@@ -152,7 +152,7 @@ class _Collector(ast.NodeVisitor):
         ):
             scope, name = self.scope.parent, target.attr  # self.x = ... belongs to the class
         if name:
-            scope.assigns.setdefault(name, []).append((value, self.scope, False))
+            scope.assigns.setdefault(name, []).append((value, self.scope))
 
     def visit_Assign(self, node: ast.Assign) -> None:
         for target in node.targets:
@@ -175,6 +175,9 @@ class _Resolver:
 
     def __init__(self, scopes: dict[str, _Scope], imports: dict[str, ModuleImports]) -> None:
         self.scopes = scopes
+        self._cache: dict[tuple[str, str], set[str]] = {}
+        self._active: set[tuple[str, str]] = set()  # names being resolved right now
+        self._cut = False  # a cycle or the depth limit truncated the current answer
         self.stars = {name: [t for t, _ in mi.star_imports] for name, mi in imports.items()}
         for mi in imports.values():
             for b in mi.bindings:
@@ -212,7 +215,7 @@ class _Resolver:
         if not found and scope.kind == "class":
             for base in scope.bases:
                 for b in self.targets(base, scope.parent or scope, depth + 1):
-                    found |= self.canon(f"{b}.{first}", depth + 1)
+                    found = found | self.canon(f"{b}.{first}", depth + 1)
         if not found:
             return {name}
         if not rest:
@@ -220,29 +223,43 @@ class _Resolver:
         return {t for f in found for t in self.canon(f"{f}.{rest}", depth + 1)}
 
     def _in_scope(self, scope: _Scope, name: str, depth: int) -> set[str]:
-        """Targets of a name bound directly in this scope (empty if it is not bound here)."""
+        """Targets of a name bound directly in this scope (empty if it is not bound here).
+
+        Results are cached. A name already being resolved further up the stack is cyclic
+        (`qs = qs.filter()`, modules importing each other) and adds nothing new. An answer cut
+        short that way is only complete for the outermost name, so only that one is cached.
+        """
+        key = scope.name, name
+        if key in self._cache:
+            return self._cache[key]
+        if key in self._active or depth > _MAX_DEPTH:
+            self._cut = True
+            return set()
+        if not self._active:
+            self._cut = False
+        self._active.add(key)
+        out = self._bound(scope, name, depth)
+        self._active.discard(key)
+        if not self._cut or not self._active:
+            self._cache[key] = out
+        return out
+
+    def _bound(self, scope: _Scope, name: str, depth: int) -> set[str]:
         out: set[str] = set()
         if name in scope.defs:
             out.add(f"{scope.name}.{name}")
         for target in scope.imports.get(name, ()):
             out |= self.canon(target, depth + 1)
-        for expr, where, instance in scope.assigns.get(name, ()):
-            out |= (
-                self._value(expr, where, depth + 1)
-                if not instance
-                else self.targets(expr, where, depth + 1)
-            )
+        for expr, where in scope.assigns.get(name, ()):
+            out |= self.targets(expr, where, depth + 1)
         if not out and scope.kind == "module" and name not in _BUILTINS:
             for star in self.stars.get(scope.name, ()):
                 owner = self.scopes.get(star)
                 if owner is None:
                     out.add(f"{star}.{name}")  # `from yaml import *`: it may come from there
                 else:
-                    out |= self._in_scope(owner, name, depth + 1) if depth < _MAX_DEPTH else set()
+                    out |= self._in_scope(owner, name, depth + 1)
         return out
-
-    def _value(self, expr: ast.expr, scope: _Scope, depth: int) -> set[str]:
-        return self.targets(expr, scope, depth) if depth < _MAX_DEPTH else set()
 
     def _name(self, name: str, scope: _Scope, depth: int) -> set[str]:
         """Python's lookup order: this scope, enclosing functions, module. Class scopes are
