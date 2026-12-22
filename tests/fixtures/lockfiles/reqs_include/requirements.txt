@@ -1,0 +1,5 @@
+-r base.txt
+-c constraints.txt
+--index-url https://pypi.org/simple
+Django==3.2.0 ; python_version >= "3.8"
+-e git+https://example.invalid/repo.git#egg=localpkg

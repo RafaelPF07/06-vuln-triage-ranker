@@ -1,0 +1,11 @@
+[project]
+name = "uvapp"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["flask==2.0.1"]
+
+[project.optional-dependencies]
+yaml = ["pyyaml==5.3"]
+
+[dependency-groups]
+dev = ["pytest"]

@@ -1,0 +1,15 @@
+[tool.poetry]
+name = "poetryapp"
+version = "0.1.0"
+description = ""
+authors = ["Fixture <fixture@example.invalid>"]
+
+[tool.poetry.dependencies]
+python = "^3.11"
+requests = "2.19.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.0"
+
+[tool.poetry.scripts]
+poetryapp = "poetryapp.main:run"

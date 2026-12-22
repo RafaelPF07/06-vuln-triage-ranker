@@ -1,0 +1,52 @@
+# Composite GitHub Action: run vulnrank and write a SARIF file.
+# Upload the SARIF with github/codeql-action/upload-sarif@v4 (see docs/examples/vulnrank-workflow.yml).
+name: "vulnrank"
+description: "Rank Python dependency vulnerabilities by EPSS, CISA KEV, CVSS and reachability"
+author: "Rafael Pontes Fernandes"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  path:
+    description: "Project directory to scan, relative to the repository root"
+    required: false
+    default: "."
+  sarif-file:
+    description: "Where to write the SARIF output"
+    required: false
+    default: "vulnrank.sarif"
+  fail-on-kev:
+    description: "Fail the step if any finding is in the CISA KEV catalogue"
+    required: false
+    default: "false"
+  python-version:
+    description: "Python version used to run vulnrank"
+    required: false
+    default: "3.12"
+
+outputs:
+  sarif-file:
+    description: "Path of the SARIF file written"
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install vulnrank
+      shell: bash
+      run: python -m pip install --quiet "${{ github.action_path }}"
+
+    - name: Run vulnrank
+      shell: bash
+      env:
+        VULNRANK_CACHE_DIR: ${{ runner.temp }}/vulnrank-cache
+      run: |
+        args=(scan "${{ inputs.path }}" --format sarif --output "${{ inputs.sarif-file }}")
+        if [ "${{ inputs.fail-on-kev }}" = "true" ]; then args+=(--fail-on-kev); fi
+        vulnrank "${args[@]}"
+        vulnrank scan "${{ inputs.path }}" --format markdown --top 20 >> "$GITHUB_STEP_SUMMARY" || true

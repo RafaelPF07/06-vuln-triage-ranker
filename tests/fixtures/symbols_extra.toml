@@ -1,0 +1,5 @@
+["GHSA-8q59-q68h-6hv4"]
+package = "PyYAML"
+symbols = ["yaml.load"]
+evidence = "test fixture"
+confidence = "high"

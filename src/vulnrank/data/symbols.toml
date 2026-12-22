@@ -1,0 +1,47 @@
+# Curated vulnerable symbols per advisory. See src/vulnrank/symbols.py for the format.
+# Every entry needs evidence. "confidence" reflects how sure we are the list is complete.
+# Seed entries below were drafted by Claude from advisory text; Rafael must check each fix
+# diff before relying on them in the evaluation (marked confidence = "unreviewed").
+
+["GHSA-8q59-q68h-6hv4"]
+# CVE-2020-14343 / PYSEC-2021-142. PyYAML < 5.4: full_load / FullLoader can construct
+# arbitrary Python objects from untrusted YAML (incomplete fix for CVE-2020-1747).
+package = "pyyaml"
+symbols = [
+  "yaml.load",
+  "yaml.load_all",
+  "yaml.full_load",
+  "yaml.full_load_all",
+  "yaml.FullLoader",
+  "yaml.UnsafeLoader",
+  "yaml.unsafe_load",
+]
+evidence = "https://osv.dev/vulnerability/GHSA-8q59-q68h-6hv4 (advisory text names full_load / FullLoader)"
+confidence = "unreviewed"
+
+["GHSA-8ghj-p4vj-mr35"]
+# CVE-2023-44271. Pillow < 10.0.0: ImageFont / ImageDraw text length with a long string
+# causes uncontrolled resource consumption (DoS).
+package = "pillow"
+symbols = [
+  "PIL.ImageFont.truetype",
+  "PIL.ImageFont.FreeTypeFont",
+  "PIL.ImageFont.ImageFont",
+  "PIL.ImageDraw.ImageDraw.textlength",
+]
+evidence = "https://osv.dev/vulnerability/GHSA-8ghj-p4vj-mr35 (advisory text mentions ImageFont and textlength)"
+confidence = "unreviewed"
+
+["GHSA-h5c8-rqwp-cp95"]
+# CVE-2024-22195. Jinja2 < 3.1.3: xmlattr filter accepts keys with spaces.
+# The filter is reached from *template text* ("{{ d|xmlattr }}"), which Python ast analysis of
+# the project cannot see. Listing it here still lets us say "jinja2 imported".
+package = "jinja2"
+symbols = ["jinja2.filters.do_xmlattr"]
+evidence = "https://github.com/pallets/jinja/commit/716795349a41d4983a9a4771f7d883c96ea17be7"
+confidence = "unreviewed"
+
+# GHSA-j7hp-h8jx-5ppr (libwebp CVE-2023-4863, bundled in Pillow wheels) is deliberately absent:
+# the flaw is in native code reached through Image.open on any WebP input, so a symbol list
+# would be "almost all of PIL.Image". Reachability for it should come back as "imported" with
+# a caveat, never "not reachable".

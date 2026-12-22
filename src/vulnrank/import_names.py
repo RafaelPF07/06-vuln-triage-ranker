@@ -1,0 +1,88 @@
+"""Map PyPI distribution names to the top-level module names you `import`. PLUMBING.
+
+`pip install PyYAML` gives you `import yaml`; `pip install Pillow` gives `import PIL`. The
+reachability analysis sees import statements, the vulnerability database sees distribution
+names, and this table bridges them. Getting it wrong silently turns a reachable vulnerability
+into "not imported", so the table errs towards listing more names.
+
+Sources of truth, in order:
+  1. The installed distribution's metadata (top_level.txt or RECORD) if it is installed in the
+     current environment -- only true when scanning the environment you run vulnrank in.
+  2. The static table below (hand-maintained, extend it as the evaluation finds misses).
+  3. Fallback: the normalised name with '-' replaced by '_'.
+"""
+
+from __future__ import annotations
+
+from importlib import metadata
+
+from vulnrank.models import normalise_name
+
+KNOWN: dict[str, tuple[str, ...]] = {
+    "pyyaml": ("yaml", "_yaml"),
+    "pillow": ("PIL",),
+    "beautifulsoup4": ("bs4",),
+    "scikit-learn": ("sklearn",),
+    "python-dateutil": ("dateutil",),
+    "python-dotenv": ("dotenv",),
+    "python-multipart": ("multipart", "python_multipart"),
+    "pycryptodome": ("Crypto",),
+    "pycryptodomex": ("Cryptodome",),
+    "pyjwt": ("jwt",),
+    "opencv-python": ("cv2",),
+    "opencv-python-headless": ("cv2",),
+    "protobuf": ("google.protobuf",),
+    "msgpack-python": ("msgpack",),
+    "pyopenssl": ("OpenSSL",),
+    "attrs": ("attr", "attrs"),
+    "setuptools": ("setuptools", "pkg_resources", "_distutils_hack"),
+    "jinja2": ("jinja2",),
+    "markupsafe": ("markupsafe",),
+    "werkzeug": ("werkzeug",),
+    "django": ("django",),
+    "djangorestframework": ("rest_framework",),
+    "pymysql": ("pymysql",),
+    "psycopg2-binary": ("psycopg2",),
+    "gitpython": ("git",),
+    "pygments": ("pygments",),
+    "lxml": ("lxml",),
+    "paramiko": ("paramiko",),
+    "twisted": ("twisted",),
+    "tornado": ("tornado",),
+    "aiohttp": ("aiohttp",),
+    "urllib3": ("urllib3",),
+    "requests": ("requests",),
+    "certifi": ("certifi",),
+    "idna": ("idna",),
+    "cryptography": ("cryptography",),
+    "mlflow": ("mlflow",),
+    "langflow": ("langflow",),
+    "ray": ("ray",),
+}
+
+
+def _from_installed(dist: str) -> tuple[str, ...]:
+    try:
+        d = metadata.distribution(dist)
+    except metadata.PackageNotFoundError:
+        return ()
+    top = d.read_text("top_level.txt")
+    if top:
+        return tuple(sorted({line.strip() for line in top.splitlines() if line.strip()}))
+    names: set[str] = set()
+    for f in d.files or []:
+        parts = f.parts
+        if len(parts) > 1 and not parts[0].endswith((".dist-info", ".data")) and parts[0] != "..":
+            names.add(parts[0])
+        elif len(parts) == 1 and parts[0].endswith(".py"):
+            names.add(parts[0][:-3])
+    return tuple(sorted(names))
+
+
+def import_names_for(dist: str, use_installed: bool = False) -> tuple[str, ...]:
+    key = normalise_name(dist)
+    if use_installed and (found := _from_installed(key)):
+        return found
+    if key in KNOWN:
+        return KNOWN[key]
+    return (key.replace("-", "_"),)

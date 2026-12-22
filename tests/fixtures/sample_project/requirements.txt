@@ -1,0 +1,4 @@
+# Fixture "victim" project for reachability tests. Do not install it.
+pyyaml==5.3       # reachable: sampleapp.cli.main -> sampleapp.config.load_config -> yaml.load
+pillow==9.5.0     # imported but not called from any entry point (legacy/banner.py)
+jinja2==3.1.2     # never imported by project code

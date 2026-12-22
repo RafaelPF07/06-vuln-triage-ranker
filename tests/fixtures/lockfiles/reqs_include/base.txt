@@ -1,0 +1,4 @@
+# base requirements
+PyYAML==5.3  # inline comment
+-r requirements.txt
+requests[socks]==2.19.0

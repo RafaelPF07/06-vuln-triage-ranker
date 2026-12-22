@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(uv sync:*)",
+      "Bash(uv run pytest:*)",
+      "Bash(uv run ruff:*)",
+      "Bash(uv run mypy:*)",
+      "Bash(uv run vulnrank:*)",
+      "Bash(uv add:*)",
+      "Bash(uv lock:*)",
+      "Bash(git status)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git switch:*)",
+      "Bash(git branch:*)",
+      "WebFetch(domain:google.github.io)",
+      "WebFetch(domain:ossf.github.io)",
+      "WebFetch(domain:osv.dev)",
+      "WebFetch(domain:api.osv.dev)",
+      "WebFetch(domain:www.first.org)",
+      "WebFetch(domain:api.first.org)",
+      "WebFetch(domain:www.cisa.gov)",
+      "WebFetch(domain:docs.github.com)",
+      "WebFetch(domain:docs.python.org)",
+      "WebFetch(domain:docs.astral.sh)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./data/private/**)",
+      "Bash(git push --force:*)",
+      "Bash(rm -rf:*)"
+    ]
+  }
+}

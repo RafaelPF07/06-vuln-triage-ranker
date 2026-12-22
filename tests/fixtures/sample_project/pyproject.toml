@@ -1,0 +1,7 @@
+[project]
+name = "sampleapp"
+version = "0.0.1"
+dependencies = ["pyyaml", "pillow", "jinja2"]
+
+[project.scripts]
+sampleapp = "sampleapp.cli:main"
